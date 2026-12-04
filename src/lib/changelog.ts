@@ -2,6 +2,7 @@
 export type Release = { version: string; date: string; items: string[] };
 
 export const CHANGELOG: Release[] = [
+  { version: 'v0.8.48-alpha', date: '4 dicembre 2026', items: ['Le email di richiesta online al ristorante riportano telefono ed email del cliente; Rispondi dal programma di posta indirizza direttamente al cliente, mantenendo il mittente del locale e i link Accetta/Rifiuta.'] },
   { version: 'v0.8.47-alpha', date: '15 novembre 2026', items: ['Corretto lo scorrimento verticale delle pagine dell’agenda in orizzontale: anche sugli schermi bassi ogni pagina scorre interamente, senza nascondere prenotazioni e comandi.'] },
   { version: 'v0.8.46-alpha', date: '15 novembre 2026', items: ['Nuovo tema E-Ink / Carta (menu → Tema): bianco e nero puro, bordi netti e nessuna animazione, pensato per tablet a inchiostro elettronico.'] },
   { version: 'v0.8.45-alpha', date: '14 novembre 2026', items: ['Un solo tasto Sala Live: dentro trovi Accomoda al volo, anche con il telefono in verticale (tasto Ospiti per vedere gli arrivi).', 'Rimosse schermate doppie: le vecchie pagine Sale e Regole portano ora alla Configurazione Ristorante.'] },

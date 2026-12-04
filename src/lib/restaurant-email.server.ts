@@ -2,6 +2,7 @@ import { emailSettingsSchema, interpolateEmail, type EmailSettings } from './res
 import { bookingContacts } from './restaurant-identity';
 import { notifyRestaurantForBooking } from './online-notifications';
 import { requestActionLink } from './return-path';
+import { z } from 'zod';
 
 async function encryptionKey() {
   const secret = process.env['RESTAURANT_EMAIL_ENCRYPTION_KEY'];
@@ -18,7 +19,10 @@ export async function decryptPassword(value: string, restaurantId: string) {
   const bytes = Uint8Array.from(atob(value), c => c.charCodeAt(0));
   return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(0, 12), additionalData: new TextEncoder().encode(restaurantId) }, await encryptionKey(), bytes.slice(12)));
 }
-export async function sendRestaurantMessage(restaurantId: string, to: string, subject: string, text: string) {
+export async function sendRestaurantMessage(restaurantId: string, to: string, subject: string, text: string, replyTo?: string | null) {
+  // Reject header injection rather than turning untrusted input into a header.
+  const replyAddress = replyTo && !/[\r\n]/.test(replyTo) ? z.string().email().safeParse(replyTo.trim()) : null;
+  const replyHeader = replyAddress?.success ? { replyTo: replyAddress.data } : {};
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
   const { data, error } = await supabaseAdmin.from('restaurant_delivery_settings').select('settings,encrypted_password').eq('restaurant_id', restaurantId).maybeSingle();
   if (error) return { sent: false, message: 'Configurazione posta non raggiungibile.' };
@@ -32,7 +36,7 @@ export async function sendRestaurantMessage(restaurantId: string, to: string, su
     const password = await decryptPassword(data.encrypted_password, restaurantId);
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      await Promise.race([sendMail({ host: settings.host, port: settings.port, username: settings.username, password, from: settings.username, to, secureTransport: settings.security }, { subject: `${settings.senderName || 'Segnatavolo'} — ${subject}`, text }), new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('smtp_timeout')), 12000); })]);
+      await Promise.race([sendMail({ host: settings.host, port: settings.port, username: settings.username, password, from: settings.username, to, secureTransport: settings.security }, { subject: `${settings.senderName || 'Segnatavolo'} — ${subject}`, text, ...replyHeader }), new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('smtp_timeout')), 12000); })]);
       return { sent: true, message: 'Email inviata al server di posta.' };
     } finally { if (timer) clearTimeout(timer); }
   } catch {
@@ -60,7 +64,7 @@ export async function sendBookingNotification(restaurantId: string, id: string) 
   if (status === 'rejected' && booking.rejection_reason && !cfg.templates.rejected.body.includes('{motivo_rifiuto}')) body += `\n\nMotivazione: ${booking.rejection_reason}`;
   const [customer, staff] = await Promise.all([
     booking.contact_email ? sendRestaurantMessage(restaurantId, booking.contact_email, subject, body) : Promise.resolve({ sent: false, message: 'Email cliente non disponibile.' }),
-    contacts.email && notifyRestaurantForBooking(status,restaurant?.notify_restaurant_on_confirmation) ? sendRestaurantMessage(restaurantId, contacts.email, status === 'pending' ? 'Nuova richiesta online in attesa' : 'Prenotazione online confermata', `${booking.name}\n${vars.data} · ${booking.time} · ${booking.people} coperti\nTavolo: ${vars.tavolo_assegnato}\nNote: ${booking.notes ?? ''}\nRiferimento: ${id}${status === 'pending' ? `\n\n✓ ACCETTA E ASSEGNA TAVOLO\n${requestActionLink(id, 'accetta')}\n\n✕ RIFIUTA RICHIESTA\n${requestActionLink(id, 'rifiuta')}\n\nI link richiedono l'accesso a Segnatavolo.` : ''}`) : Promise.resolve(null),
+    contacts.email && notifyRestaurantForBooking(status,restaurant?.notify_restaurant_on_confirmation) ? sendRestaurantMessage(restaurantId, contacts.email, status === 'pending' ? 'Nuova richiesta online in attesa' : 'Prenotazione online confermata', `${booking.name}\n${vars.data} · ${booking.time} · ${booking.people} coperti\nTelefono: ${vars.telefono_cliente || 'Non indicato'}\nEmail: ${vars.email_cliente || 'Non indicata'}\nTavolo: ${vars.tavolo_assegnato}\nNote: ${booking.notes ?? ''}\nRiferimento: ${id}${status === 'pending' ? `\n\n✓ ACCETTA E ASSEGNA TAVOLO\n${requestActionLink(id, 'accetta')}\n\n✕ RIFIUTA RICHIESTA\n${requestActionLink(id, 'rifiuta')}\n\nI link richiedono l'accesso a Segnatavolo.` : ''}`, booking.contact_email) : Promise.resolve(null),
   ]);
   return { ...customer, staffSent: staff?.sent ?? false };
 }
