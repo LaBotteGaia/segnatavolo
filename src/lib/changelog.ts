@@ -2,6 +2,7 @@
 export type Release = { version: string; date: string; items: string[] };
 
 export const CHANGELOG: Release[] = [
+  { version: 'v0.8.54-alpha', date: '8 dicembre 2026', items: ['Vecchi browser Android: aggiunte le funzioni mancanti (replaceAll e altre) che lasciavano la pagina bianca.'] },
   { version: 'v0.8.53-alpha', date: '8 dicembre 2026', items: ['Stampa termica: sul rotolo esce solo il Foglio di Sala dedicato, senza finestre o altri elementi dello schermo.'] },
   { version: 'v0.8.52-alpha', date: '8 dicembre 2026', items: ['Terminali e Android datati (es. cassa RCH): risolto il blocco su "Sfoglio l’agenda…" causato da funzioni mancanti nel browser.'] },
   { version: 'v0.8.51-alpha', date: '8 dicembre 2026', items: ['Foglio di Sala: nuovo pulsante Stampa termica per stampanti a rotolo ESC/POS (80 o 58 mm), con scelta tra versione grafica e testuale.'] },

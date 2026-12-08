@@ -19,5 +19,11 @@ export const LEGACY_BOOT_SCRIPT = [
   "if(!String.prototype.at){Object.defineProperty(String.prototype,'at',{value:function(n){var r=at.call(String(this),n);return r;},writable:true,configurable:true});}",
   "if(!Object.hasOwn){Object.defineProperty(Object,'hasOwn',{value:function(o,k){return Object.prototype.hasOwnProperty.call(o,k);},writable:true,configurable:true});}",
   "if(typeof w.ResizeObserver==='undefined'){w.ResizeObserver=function(){};w.ResizeObserver.prototype.observe=function(){};w.ResizeObserver.prototype.unobserve=function(){};w.ResizeObserver.prototype.disconnect=function(){};}",
+  "if(!String.prototype.replaceAll){Object.defineProperty(String.prototype,'replaceAll',{value:function(a,b){var s=String(this);if(a instanceof RegExp){if(String(a.flags||'').indexOf('g')===-1){throw new TypeError('replaceAll requires a global RegExp');}return s.replace(a,b);}a=String(a);var esc=a.replace(/[.*+?^${}()|[\\]\\\\]/g,'\\\\$&');return s.replace(new RegExp(esc,'g'),typeof b==='function'?b:String(b));},writable:true,configurable:true});}",
+  "if(!Object.fromEntries){Object.defineProperty(Object,'fromEntries',{value:function(it){var o={};Array.from(it).forEach(function(p){o[p[0]]=p[1];});return o;},writable:true,configurable:true});}",
+  "if(typeof w.queueMicrotask!=='function'){w.queueMicrotask=function(f){Promise.resolve().then(f).catch(function(e){setTimeout(function(){throw e;},0);});};}",
+  "if(typeof Promise!=='undefined'&&!Promise.allSettled){Promise.allSettled=function(it){return Promise.all(Array.from(it).map(function(p){return Promise.resolve(p).then(function(v){return {status:'fulfilled',value:v};},function(r){return {status:'rejected',reason:r};});}));};}",
+  "if(!Array.prototype.flat){Object.defineProperty(Array.prototype,'flat',{value:function(d){d=d===undefined?1:Math.floor(Number(d))||0;var r=[];(function f(a,n){for(var i=0;i<a.length;i++){if(Array.isArray(a[i])&&n>0){f(a[i],n-1);}else if(i in a){r.push(a[i]);}}})(this,d);return r;},writable:true,configurable:true});}",
+  "if(!Array.prototype.flatMap){Object.defineProperty(Array.prototype,'flatMap',{value:function(cb,t){return Array.prototype.map.call(this,cb,t).flat(1);},writable:true,configurable:true});}",
   "})();",
 ].join("");
