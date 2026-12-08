@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { useSettings } from "@/lib/membership";
 import { maskPhone } from "@/lib/privacy";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -44,10 +45,13 @@ function Foglio() {
   const [thermal, setThermal] = useState<null | "grafica" | "testo">(null);
   useEffect(() => {
     if (!thermal) return;
+    const root = document.documentElement;
+    root.classList.add("printing-thermal");
     const done = () => setThermal(null);
     window.addEventListener("afterprint", done);
-    const t = window.setTimeout(() => window.print(), 50);
-    return () => { window.clearTimeout(t); window.removeEventListener("afterprint", done); };
+    // Attende la chiusura animata della finestra di scelta prima di stampare.
+    const t = window.setTimeout(() => window.print(), 400);
+    return () => { window.clearTimeout(t); window.removeEventListener("afterprint", done); root.classList.remove("printing-thermal"); };
   }, [thermal]);
   const tRows: ThermalRow[] = rows.map((r) => ({
     time: r.time, name: r.name + (r.outside ? " (F)" : ""), people: r.people,
@@ -83,7 +87,7 @@ function Foglio() {
           <p className="text-xs text-muted-foreground">Grafica: titoli grandi, tavoli in evidenza e riquadri. Testuale: solo caratteri a larghezza fissa, più rapida e leggibile su ogni stampante.</p>
         </DialogContent>
       </Dialog>
-      {thermal && <ThermalTicket mode={thermal} roll={roll} head={tHead} rows={tRows} />}
+      {thermal && createPortal(<div className="thermal-print-root"><ThermalTicket mode={thermal} roll={roll} head={tHead} rows={tRows} /></div>, document.body)}
       <div className={`service-sheet-paper ${thermal ? "print:hidden" : ""} mx-auto max-w-4xl bg-card p-3 sm:p-6 print:max-w-none print:p-0`}>
         <table aria-label="Prenotazioni del servizio" className="service-sheet-table w-full table-fixed border-collapse text-sm">
           <colgroup><col className="w-[49%]" /><col className="w-[13%]" /><col className="w-[20%]" /><col className="w-[11%]" /><col className="w-[7%]" /></colgroup>

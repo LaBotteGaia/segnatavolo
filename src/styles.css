@@ -228,6 +228,8 @@
   .service-sheet-table tr, .service-sheet-table th, .service-sheet-table td { border-color: var(--print-rule); }
   .service-sheet-contact { color: var(--print-secondary); }
   .service-sheet-notes, .service-sheet-arrival { border-color: var(--print-ink); }
+  html.printing-thermal body > *:not(.thermal-print-root) { display: none !important; }
+  html.printing-thermal body { background: #fff !important; margin: 0 !important; }
   .thermal-ticket { color: #000; background: #fff; margin: 0; print-color-adjust: exact; }
   .thermal-80 { page: thermal-80; width: 76mm; }
   .thermal-58 { page: thermal-58; width: 55mm; }
