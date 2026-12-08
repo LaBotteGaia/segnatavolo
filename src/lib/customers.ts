@@ -84,3 +84,11 @@ export function habits(rows: (HistoryRow & { people?: number; table_ids?: string
 export function isLinkedReservation(c: Pick<Customer, "id" | "phone" | "extra_phones">, r: { customer_id: string | null; phone: string | null }) {
   return r.customer_id === c.id || (!!normPhone(r.phone) && phonesOf(c).includes(normPhone(r.phone)));
 }
+
+/** Solo misurazioni complete registrate dalla Sala Live, mai durate pianificate. */
+export function stayStats(rows: HistoryRow[]) {
+  const minutes = rows.filter((r) => r.arrived && !r.no_show && r.live_arrived_at && r.live_departed_at)
+    .map((r) => (Date.parse(r.live_departed_at!) - Date.parse(r.live_arrived_at!)) / 60000)
+    .filter((n) => Number.isFinite(n) && n > 0);
+  return { count: minutes.length, mean: minutes.length ? Math.round(minutes.reduce((a, b) => a + b, 0) / minutes.length) : null };
+}

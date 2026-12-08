@@ -2,6 +2,7 @@
 export type Release = { version: string; date: string; items: string[] };
 
 export const CHANGELOG: Release[] = [
+  { version: 'v0.8.59-alpha', date: '8 dicembre 2026', items: ['Sala Live completa: pressione prolungata per sposta/scambia; evidenziati i tavoli liberi della stessa zona Interno/Dehors, con scambio anche su tavoli assegnati.', 'Rubrica: permanenza media soltanto su arrivi e partenze registrati dalla Sala Live, completa o leggera; dato indicativo, nessuna modifica automatica alle prenotazioni.'] },
   { version: 'v0.8.58-alpha', date: '8 dicembre 2026', items: ['Sala Live (completa e leggera): primo tocco su un tavolo in arrivo segna l’arrivo e avvia i timer da quel momento; tocco su un tavolo seduto lo libera subito.'] },
   { version: 'v0.8.57-alpha', date: '8 dicembre 2026', items: ['Versione leggera: nuovo pulsante Esci con conferma per chiudere la sessione sul terminale.'] },
   { version: 'v0.8.56-alpha', date: '8 dicembre 2026', items: ["Versione leggera: Sala Live allineata all'agenda anche sui browser datati", "Versione leggera: accomoda un passante toccando un tavolo libero"] },

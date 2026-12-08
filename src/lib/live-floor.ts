@@ -8,6 +8,8 @@ export const SOON_MINUTES = 30;
 export const LATE_GRACE_MINUTES = 15;
 
 export type LiveRes = Pick<Reservation, "id" | "name" | "people" | "time" | "table_ids" | "arrived" | "notes"> & {
+  live_arrived_at?: string | null;
+  live_departed_at?: string | null;
   max_stay_until?: string | null;
   duration_min?: number | null;
   buffer_min?: number | null;

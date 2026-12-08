@@ -456,6 +456,27 @@
       "when": 1794643728235,
       "tag": "0064_online_approval_comfort_capacity",
       "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1796762410505,
+      "tag": "0065_live_stay_events_and_atomic_transfer",
+      "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1796762432314,
+      "tag": "0066_fix_limited_live_walkin_result",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1796762496689,
+      "tag": "0067_live_transfer_optional_swap_target",
+      "breakpoints": true
     }
   ]
 }

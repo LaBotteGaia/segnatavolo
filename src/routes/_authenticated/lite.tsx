@@ -9,9 +9,10 @@ import { useServiceClock } from "@/lib/extras";
 import { serviceClock } from "@/lib/no-show";
 import { isRoomClosedFor } from "@/lib/rotation";
 import { walkinClock, walkinValues } from "@/lib/service-actions";
-import { arrivalPatch, freePatch, limitedStay, liveTableState, nextBookingOn, walkinFit } from "@/lib/live-floor";
+import { limitedStay, liveTableState, nextBookingOn, walkinFit } from "@/lib/live-floor";
 import { toMin } from "@/lib/rotation";
 import { supabase } from "@/integrations/supabase/client";
+import { recordLiveEvent } from "@/lib/live-events";
 import { clearAssist } from "@/lib/assist";
 
 export const Route = createFileRoute("/_authenticated/lite")({
@@ -77,12 +78,10 @@ export function LitePage() {
   /** Tocco su tavolo: in arrivo → arrivato con timer da adesso; seduto → liberato subito. */
   const tapTable = async (st: ReturnType<typeof liveTableState>) => {
     if (st.kind === "free") return;
-    const patch = st.kind === "incoming" ? arrivalPatch(st.res, clock.minutes, settings) : freePatch(st.res, clock.minutes);
     setBusy("tap");
-    const { error } = await supabase.from("reservations").update(patch).eq("id", st.res.id).eq("restaurant_id", restaurantId ?? "");
-    setBusy(null);
-    if (error) window.alert("Salvataggio non riuscito, riprova.");
-    refresh();
+    try { await recordLiveEvent(restaurantId, st.res, st.kind === "incoming" ? "arrival" : "departure"); }
+    catch (e) { window.alert(e instanceof Error ? e.message : "Salvataggio non riuscito, riprova."); }
+    finally { setBusy(null); refresh(); }
   };
   const refresh = () => { void qc.invalidateQueries({ queryKey: ["reservations"] }); };
   /** Uscita dall'account su questo terminale: svuota la cache, chiude la sessione e riporta alla pagina di accesso. */
@@ -106,7 +105,7 @@ export function LitePage() {
     if (next && lim && !lim.allowed) { window.alert("Tavolo " + t.name + " prenotato alle " + next.time.slice(0, 5) + ": tempo insufficiente."); return; }
     if (next && lim && !window.confirm("Tavolo " + t.name + " prenotato alle " + next.time.slice(0, 5) + " (" + next.name + "). Il tavolo deve liberarsi entro le " + lim.until + ". Accomodare?")) return;
     setBusy("walkin");
-    const { error } = await supabase.rpc(next && lim ? "seat_walkin_limited" : "create_service_walkin", walkinValues("", people, t.id));
+    const { error } = await supabase.rpc("live_walkin", { ...walkinValues("", people, t.id), _limited: !!(next && lim) });
     setBusy(null);
     if (error) { window.alert("Accomodo non riuscito: " + error.message); refresh(); return; }
     setPick(null); refresh();

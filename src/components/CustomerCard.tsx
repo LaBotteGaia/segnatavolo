@@ -12,7 +12,7 @@ import { normPhone, rangesOf, shiftName, useTables, type Customer, type Shift } 
 import { useMembership, useSettings } from "@/lib/membership";
 import { activeRestaurantId, scopeRestaurant } from "@/lib/tenant";
 import { useCustomerHistory, useServiceClock } from "@/lib/extras";
-import { customerRows, customerStats, fullName, firstOf, habits, lastOf, phonesOf } from "@/lib/customers";
+import { customerRows, customerStats, fullName, firstOf, habits, lastOf, phonesOf, stayStats } from "@/lib/customers";
 
 /** Prenotazioni collegate al cliente (per id o per uno dei suoi telefoni). */
 async function linkedReservations(c: Customer) {
@@ -48,6 +48,7 @@ export function CustomerCard({ open, onOpenChange, customer, onBook }: {
     setNotes(customer?.notes ?? "");
   }, [open, customer?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const stay = stayStats(customer ? customerRows(customer, history) : []);
   const stats = customer ? customerStats(customer, history, rangesOf(settings), now) : null;
   const h = customer ? habits(customerRows(customer, history), (id) => tables.find((t) => t.id === id)?.name) : null;
 
@@ -139,6 +140,8 @@ export function CustomerCard({ open, onOpenChange, customer, onBook }: {
                 <span>👥 Media: <b>{h.avgPeople ?? "—"} persone</b></span>
               </div>
             ) : <p className="text-muted-foreground">Nessuna visita registrata finora.</p>}
+            <p className="mt-3">Permanenza media: <b>{stay.mean === null ? "Non disponibile" : `${stay.mean} min`}</b>{stay.count > 0 && ` · ${stay.count} visite misurate`}</p>
+            <p className="text-xs text-muted-foreground">Solo arrivi e partenze registrati dalla Sala Live. Indicativa: non modifica la durata delle prenotazioni.</p>
             <p className="mt-2">📊 Visite effettuate: <b>{stats.visits}</b> | <span className={stats.noShows ? "font-semibold text-destructive" : ""}>No-Show: {stats.noShows}</span>
               {stats.last && <> · Ultima visita: {format(parseISO(stats.last), "d MMM yyyy", { locale: it })}</>}</p>
           </div>

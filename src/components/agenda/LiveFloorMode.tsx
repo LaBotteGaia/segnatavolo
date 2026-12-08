@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
 import { it } from "date-fns/locale";
-import { ArrowLeftRight, Minus, Plus, RefreshCw, X, Zap } from "lucide-react";
+import { ArrowLeftRight, Minus, Plus, X, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -18,10 +18,13 @@ import { serviceClock } from "@/lib/no-show";
 import { isRoomClosedFor } from "@/lib/rotation";
 import { walkinClock, walkinValues, WALKIN_DEFAULT_PEOPLE } from "@/lib/service-actions";
 import { refreshService } from "@/lib/recycle-bin";
-import { arrivalCountdown, arrivalPatch, arrivalsLists, freePatch, hoursMinutes, limitedStay, liveCounters, liveTableState, maxStayBadge, movedTableIds, walkinFit, nextBookingOn, seatedSinceLabel, swappedTableIds, type LiveRes, type LiveTableState } from "@/lib/live-floor";
+import { arrivalCountdown, arrivalsLists, hoursMinutes, limitedStay, liveCounters, liveTableState, maxStayBadge, walkinFit, nextBookingOn, seatedSinceLabel, type LiveRes, type LiveTableState } from "@/lib/live-floor";
 import { calculateBestTableAssignment } from '@/lib/allocation';
 import { tableState } from '@/lib/rotation';
 import { supabase } from "@/integrations/supabase/client";
+import { LiveTableButton } from './LiveTableButton';
+import { liveDestinations, outdoorZone } from '@/lib/live-destinations';
+import { recordLiveEvent, transferLive } from '@/lib/live-events';
 import { UnconfirmedAlerts } from './UnconfirmedAlerts';
 
 type Target = { res: LiveRes; tableId: string };
@@ -82,6 +85,9 @@ export function LiveFloorMode({ open, onOpenChange }: { open: boolean; onOpenCha
   const recommendedId = (walkin || seating) ? recommended((walkin ?? seating)?.people ?? 2)?.ids[0] : undefined;
   const roomName = (id: string) => rooms.find((r) => r.id === id)?.name ?? "Sala";
 
+  const zoneOf = (t: RTable) => outdoorZone(t, rooms);
+  const destinationTables = (from: Target) => liveDestinations(gridTables, rooms, tables.find((t) => t.id === from.tableId), from.res, rows, clock.minutes, settings);
+
   const reset = () => { setSelected(null); setMoving(null); setWalkin(null); setSeating(null); setConfirmFreed(null); setLimited(null); setSwap(null); setBusy(false); setFocus(null); };
   const done = () => {};
   const close = () => { reset(); setScomodo(null); onOpenChange(false); };
@@ -107,22 +113,24 @@ export function LiveFloorMode({ open, onOpenChange }: { open: boolean; onOpenCha
 
   if (!open) return null;
 
-  const updateTables = async (resId: string, ids: string[]) => {
-    const { error } = await supabase.from("reservations").update({ table_ids: ids }).eq("id", resId).eq("restaurant_id", restaurantId ?? "");
-    if (error) throw new Error(error.message);
-  };
-
   /** Spunta arrivo identica all'agenda: arrived + reset no_show, sincronizzata via Realtime. */
   const setArrived = async (r: LiveRes, v: boolean) => {
-    const { error } = await supabase.from("reservations").update({ arrived: v, no_show: false }).eq("id", r.id).eq("restaurant_id", restaurantId ?? "");
-    if (error) toast.error(error.message);
-    else await refreshService(qc);
+    if (busy) return;
+    setBusy(true);
+    try {
+      if (v) await recordLiveEvent(restaurantId, r, "arrival");
+      else {
+        const { error } = await supabase.from("reservations").update({ arrived: false, no_show: false }).eq("id", r.id).eq("restaurant_id", restaurantId ?? "");
+        if (error) throw new Error(error.message);
+      }
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Salvataggio non riuscito"); }
+    finally { await refreshService(qc); setBusy(false); }
   };
 
   const doMove = async (from: Target, to: RTable) => {
     setBusy(true);
     try {
-      await updateTables(from.res.id, movedTableIds(from.res.table_ids, from.tableId, to.id));
+      await transferLive(restaurantId, from.res, from.tableId, to.id, null);
       toast.success(`Comitiva ${from.res.name} spostata dal T.${tableName(from.tableId)} al T.${to.name}`);
       await refreshService(qc);
       setMoving(null);
@@ -134,9 +142,7 @@ export function LiveFloorMode({ open, onOpenChange }: { open: boolean; onOpenCha
     if (!swap) return;
     setBusy(true);
     try {
-      const s = swappedTableIds(swap.from.res.table_ids, swap.to.res.table_ids, swap.from.tableId, swap.to.tableId);
-      await updateTables(swap.from.res.id, s.a);
-      await updateTables(swap.to.res.id, s.b);
+      await transferLive(restaurantId, swap.from.res, swap.from.tableId, swap.to.tableId, swap.to.res);
       toast.success(`Tavoli scambiati: ${swap.from.res.name} ⇄ ${swap.to.res.name}`);
       await refreshService(qc);
       setSwap(null); setMoving(null);
@@ -147,7 +153,7 @@ export function LiveFloorMode({ open, onOpenChange }: { open: boolean; onOpenCha
   const doWalkin = async (table: RTable, w: { people: number; name: string }) => {
     setBusy(true);
     try {
-      const { error } = await supabase.rpc("create_service_walkin", walkinValues(w.name, w.people, table.id));
+      const { error } = await supabase.rpc("live_walkin", { ...walkinValues(w.name, w.people, table.id), _limited: false });
       if (error) { toast.error(error.message); await refreshService(qc); return; }
       toast.success(`${w.name.trim() || "Passante"} accomodato al T.${table.name}`);
       await refreshService(qc);
@@ -168,9 +174,9 @@ export function LiveFloorMode({ open, onOpenChange }: { open: boolean; onOpenCha
     if (!limited) return;
     setBusy(true);
     try {
-      const { data, error } = await supabase.rpc("seat_walkin_limited", walkinValues(limited.w.name, limited.w.people, limited.table.id));
+      const { error } = await supabase.rpc("live_walkin", { ...walkinValues(limited.w.name, limited.w.people, limited.table.id), _limited: true });
       if (error) { toast.error(error.message); await refreshService(qc); return; }
-      toast.success(`${limited.w.name.trim() || "Passante"} accomodato al T.${limited.table.name}: uscita entro le ${data ?? limited.until}`);
+      toast.success(`${limited.w.name.trim() || "Passante"} accomodato al T.${limited.table.name}: uscita entro le ${limited.until}`);
       await refreshService(qc);
       setLimited(null); setSeating(null); done();
     } finally { setBusy(false); }
@@ -218,28 +224,27 @@ export function LiveFloorMode({ open, onOpenChange }: { open: boolean; onOpenCha
     if (moving) {
       if (t.id === moving.tableId) return setMoving(null);
       if (st.kind === "free") { const m = moving; return checkFit(t, m.res.people, () => void doMove(m, t)); }
-      if (st.kind === "seated") return setSwap({ from: moving, to: { res: st.res, tableId: t.id } });
-      return toast.warning(`Tavolo ${t.name} riservato a breve (${st.at})`);
+      return setSwap({ from: moving, to: { res: st.res, tableId: t.id } });
     }
     if (seating) {
       const w = seating;
       if (st.kind === "seated") { const occ = st.res.name, until = st.until; return checkFit(t, w.people, () => setConfirmFreed({ table: t, occName: occ, until })); }
       return checkFit(t, w.people, () => tryWalkin(t, w));
     }
-    if (st.kind === "incoming") return void quickUpdate(st.res, arrivalPatch(st.res, clock.minutes, settings), `${st.res.name} arrivato al T.${t.name}: timer avviati`);
-    if (st.kind === "seated") return void quickUpdate(st.res, freePatch(st.res, clock.minutes), `T.${t.name} liberato (${st.res.name} uscito)`, { arrived: st.res.arrived, duration_min: st.res.duration_min ?? null, buffer_min: st.res.buffer_min ?? null });
+    if (st.kind === "incoming") return void quickUpdate(st.res, "arrival", `${st.res.name} arrivato al T.${t.name}: timer avviati`);
+    if (st.kind === "seated") return void quickUpdate(st.res, "departure", `T.${t.name} liberato (${st.res.name} uscito)`, { arrived: st.res.arrived, duration_min: st.res.duration_min ?? null, buffer_min: st.res.buffer_min ?? null });
     if (st.kind === "free") return setWalkin({ people: WALKIN_DEFAULT_PEOPLE, name: "Passante", targetId: t.id });
   };
 
   /** Aggiornamento rapido da tocco tavolo (arrivo o liberazione), con Annulla quando c'è uno stato da ripristinare. */
-  const quickUpdate = async (r: LiveRes, patch: ResPatch, msg: string, undo?: ResPatch) => {
+  const quickUpdate = async (r: LiveRes, action: "arrival" | "departure", msg: string, undo?: ResPatch) => {
     setBusy(true);
     try {
-      const { error } = await supabase.from("reservations").update(patch).eq("id", r.id).eq("restaurant_id", restaurantId ?? "");
-      if (error) return void toast.error(error.message);
+      await recordLiveEvent(restaurantId, r, action);
       toast.success(msg, undo ? { action: { label: "Annulla", onClick: () => void supabase.from("reservations").update(undo).eq("id", r.id).eq("restaurant_id", restaurantId ?? "").then(() => refreshService(qc)) } } : undefined);
       await refreshService(qc);
-    } finally { setBusy(false); }
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Salvataggio non riuscito"); await refreshService(qc); }
+    finally { setBusy(false); }
   };
 
   const dateLabel = format(parseISO(clock.date), "EEEE d MMMM", { locale: it }).replace(/^\w/, (c) => c.toUpperCase());
@@ -315,8 +320,8 @@ export function LiveFloorMode({ open, onOpenChange }: { open: boolean; onOpenCha
                 const st = stateOf(t.id);
                 const flashing = (moving || seating) && st.kind === "free";
                 return (
-                  <button key={t.id} id={`live-t-${t.id}`} type="button" onClick={() => onTableTap(t)} aria-label={`Tavolo ${t.name}`}
-                    className={cn("flex min-h-28 flex-col items-center justify-center gap-0.5 rounded-md border-2 p-2 text-center leading-tight transition-colors",
+                  <LiveTableButton key={t.id} id={`live-t-${t.id}`} type="button" disabled={busy} onClick={() => onTableTap(t)} onHold={() => { if (!busy && !moving && !seating && st.kind !== "free") setSelected({ res: st.res, tableId: t.id }); }} aria-label={`Tavolo ${t.name}`}
+                    className={cn("flex min-h-28 flex-col items-center justify-center gap-0.5 rounded-md border-2 p-2 select-none text-center leading-tight transition-colors",
                       st.kind === "seated" ? "border-busy bg-busy text-busy-foreground" : st.kind === "incoming" ? "border-warning bg-warning/25 text-desk-foreground" : "border-free bg-free/15 text-desk-foreground",
                       flashing && "live-flash", focus === t.id && "ring-4 ring-free", recommendedId === t.id && "ring-4 ring-recommendation")}>
                     <span className="text-2xl font-bold">T.{t.name}</span>
@@ -340,7 +345,7 @@ export function LiveFloorMode({ open, onOpenChange }: { open: boolean; onOpenCha
                         {(() => { const nx = nextBookingOn([t.id], rows, clock.minutes); return nx ? <><span className="max-w-full break-words text-[10px]">Prossimo: {nx.name} {nx.time}</span><Countdown time={nx.time} now={clock.minutes} /></> : null; })()}
                       </>
                     )}
-                  </button>
+                  </LiveTableButton>
                 );
               })}
             </div>
@@ -352,13 +357,17 @@ export function LiveFloorMode({ open, onOpenChange }: { open: boolean; onOpenCha
         <div className="absolute inset-0 z-10 grid place-items-center bg-black/50 p-4" onClick={() => setSelected(null)}>
           <div className="w-full max-w-sm space-y-3 rounded-lg bg-card p-4 text-card-foreground shadow-xl" onClick={(e) => e.stopPropagation()}>
             <h3 className="font-display text-xl">T.{tableName(selected.tableId)} · {selected.res.name}</h3>
-            <p className="text-sm text-muted-foreground">{selected.res.people} coperti · arrivo {selected.res.time} · {seatedSinceLabel(Math.max(0, clock.minutes - (Number(selected.res.time.split(":")[0]) * 60 + Number(selected.res.time.split(":")[1]))))}</p>
-            <Button className="h-12 w-full" disabled={busy} onClick={() => { setMoving(selected); setSelected(null); }}>
-              <RefreshCw /> 🔄 Sposta su altro tavolo
-            </Button>
-            <Button variant="secondary" className="h-12 w-full" disabled={busy} onClick={() => { setWalkin({ people: WALKIN_DEFAULT_PEOPLE, name: "Passante", targetId: selected.tableId }); setSelected(null); }}>
-              <Zap /> ⚡ Nuova comitiva (tavolo già liberato)
-            </Button>
+            <p className="text-sm text-muted-foreground">Sposta su altro tavolo · {selected.res.people} coperti. I tempi della comitiva restano invariati.</p>
+            <p className="text-xs text-muted-foreground">In evidenza i tavoli liberi nella stessa zona. Su un tavolo assegnato puoi scambiare le comitive.</p>
+            <div className="max-h-[55vh] space-y-2 overflow-y-auto" aria-label="Tavoli di destinazione">
+              {destinationTables(selected).map(({ table, sameZone, occupant, free }) => (
+                <Button key={table.id} variant="outline" className={cn("h-auto w-full flex-col items-start whitespace-normal py-3 text-left", sameZone && free && "border-free bg-free/15 ring-2 ring-free")}
+                  disabled={busy} onClick={() => { const from = selected; setSelected(null); if (occupant) { setMoving(from); setSwap({ from, to: { res: occupant, tableId: table.id } }); } else { checkFit(table, from.res.people, () => void doMove(from, table)); } }}>
+                  <span>T.{table.name} · {roomName(table.room_id)} · {zoneOf(table) ? "Dehors" : "Interno"}</span>
+                  <span className="text-xs">{occupant ? `Scambia con ${occupant.name} · ${occupant.time}` : sameZone ? "Libero · stessa zona" : "Libero · altra zona"}</span>
+                </Button>
+              ))}
+            </div>
             <Button variant="outline" className="w-full" onClick={() => setSelected(null)}>Chiudi</Button>
           </div>
         </div>
@@ -367,8 +376,8 @@ export function LiveFloorMode({ open, onOpenChange }: { open: boolean; onOpenCha
       {swap && (
         <div className="absolute inset-0 z-10 grid place-items-center bg-black/50 p-4" onClick={() => setSwap(null)}>
           <div className="w-full max-w-sm space-y-3 rounded-lg bg-card p-4 text-card-foreground shadow-xl" onClick={(e) => e.stopPropagation()}>
-            <h3 className="font-display text-xl">Tavolo {tableName(swap.to.tableId)} occupato</h3>
-            <p className="text-sm">Il T.{tableName(swap.to.tableId)} è occupato da <b>{swap.to.res.name}</b>. Vuoi invertire i due tavoli con un solo tocco?</p>
+            <h3 className="font-display text-xl">Tavolo {tableName(swap.to.tableId)} assegnato</h3>
+            <p className="text-sm">Il T.{tableName(swap.to.tableId)} è assegnato a <b>{swap.to.res.name}</b>. Vuoi invertire i due tavoli con un solo tocco?</p>
             <Button className="h-14 w-full text-base" disabled={busy} onClick={doSwap}><ArrowLeftRight /> 🔀 Scambia Tavoli</Button>
             <Button variant="outline" className="w-full" onClick={() => setSwap(null)}>Annulla</Button>
           </div>

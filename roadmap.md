@@ -93,3 +93,10 @@
 - [ ] WhatsApp automatico e ricevute per ristorante: approvati collegamenti distinti gestiti in Lovable dall’amministratore, ma collegamento La BotteGaia rifiutato. Implementazione bloccata finché un collegamento WhatsApp esclusivo del locale non viene completato; nessuna credenziale disponibile, app invariata.
 - [x] Verifica autenticata telefono/desktop, calendario, note e dettaglio con prenotazioni reali; 359 test superati.
 - [ ] Invio email reale: richiede destinatario di prova autorizzato; nessuna email inviata durante la verifica.
+
+## v0.8.59-alpha — Sala Live e permanenza
+- [x] Pressione prolungata e scelta tavoli per zona nella versione completa; verificati nel browser con comitive simulate.
+- [x] Sposta/scambia atomico e registrazione di arrivo/uscita Live; provati con tavoli e prenotazioni temporanei poi rimossi.
+- [x] Media cliente non vincolante solo su visite Live complete; test di media, campioni mancanti, no-show e mezzanotte.
+
+- [ ] Verifica sul terminale RCH fisico: non disponibile nel sandbox.
