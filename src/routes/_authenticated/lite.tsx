@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState, type CSSProperties } from "react";
 import { RestaurantGate } from "@/components/RestaurantGate";
@@ -12,6 +12,7 @@ import { walkinClock, walkinValues } from "@/lib/service-actions";
 import { limitedStay, liveTableState, nextBookingOn, walkinFit } from "@/lib/live-floor";
 import { toMin } from "@/lib/rotation";
 import { supabase } from "@/integrations/supabase/client";
+import { clearAssist } from "@/lib/assist";
 
 export const Route = createFileRoute("/_authenticated/lite")({
   head: () => ({
@@ -43,10 +44,11 @@ const TILE = {
   seated: { background: "#f8d0d0", border: "3px solid #a11" },
 } satisfies Record<string, CSSProperties>;
 
-function LitePage() {
+export function LitePage() {
   const now = useServiceClock();
   const settings = useSettings();
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const restaurantId = useActiveRestaurantId();
   const clock = serviceClock(now);
   const current = walkinClock(now, settings).shift as Shift;
@@ -73,6 +75,16 @@ function LitePage() {
     void qc.invalidateQueries({ queryKey: ["reservations"] });
   };
   const refresh = () => { void qc.invalidateQueries({ queryKey: ["reservations"] }); };
+  /** Uscita dall'account su questo terminale: svuota la cache, chiude la sessione e riporta alla pagina di accesso. */
+  const logout = async () => {
+    if (!window.confirm("Uscire dall'account su questo terminale?")) return;
+    setBusy("logout");
+    await qc.cancelQueries();
+    qc.clear();
+    clearAssist();
+    await supabase.auth.signOut();
+    navigate({ to: "/auth", replace: true });
+  };
   const seat = async () => {
     const t = tables.find((x) => x.id === pick);
     if (!t) return;
@@ -102,6 +114,7 @@ function LitePage() {
         <button type="button" style={{ ...S.btn, ...(view === "sala" ? S.on : {}) }} onClick={() => setView("sala")}>Sala Live</button>
         <button type="button" style={S.btn} onClick={() => void qc.invalidateQueries({ queryKey: ["reservations"] })}>Aggiorna</button>
         <Link to="/agenda" style={{ ...S.btn, textDecoration: "none" }}>Versione completa</Link>
+        <button type="button" disabled={busy === "logout"} style={{ ...S.btn, marginLeft: "auto", borderColor: "#a11", color: "#a11" }} onClick={() => void logout()}>Esci</button>
       </div>
       <div style={{ marginBottom: 8 }}>Coperti {counters.total} · da arrivare {counters.pending} · interni {counters.inside} · fuori {counters.outside}</div>
 

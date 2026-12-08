@@ -2,6 +2,7 @@
 export type Release = { version: string; date: string; items: string[] };
 
 export const CHANGELOG: Release[] = [
+  { version: 'v0.8.57-alpha', date: '8 dicembre 2026', items: ['Versione leggera: nuovo pulsante Esci con conferma per chiudere la sessione sul terminale.'] },
   { version: 'v0.8.56-alpha', date: '8 dicembre 2026', items: ["Versione leggera: Sala Live allineata all'agenda anche sui browser datati", "Versione leggera: accomoda un passante toccando un tavolo libero"] },
   { version: 'v0.8.55-alpha', date: '8 dicembre 2026', items: ['Nuova versione leggera /lite per terminali e browser datati: arrivi del giorno con spunta e stato tavoli semplificato.'] },
   { version: 'v0.8.54-alpha', date: '8 dicembre 2026', items: ['Vecchi browser Android: aggiunte le funzioni mancanti (replaceAll e altre) che lasciavano la pagina bianca.'] },
