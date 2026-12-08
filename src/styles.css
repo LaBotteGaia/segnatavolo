@@ -216,6 +216,8 @@
 .live-rotate { display: inline-block; animation: live-rotate 1.8s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .live-flash, .live-rotate { animation: none; } }
 
+@page thermal-80 { size: 80mm auto; margin: 2mm; }
+@page thermal-58 { size: 58mm auto; margin: 1.5mm; }
 @page service-sheet { size: A4 portrait; margin: 12mm; }
 @media print {
   body:has(.service-sheet) { background: var(--print-paper); color: var(--print-ink); }
@@ -226,4 +228,9 @@
   .service-sheet-table tr, .service-sheet-table th, .service-sheet-table td { border-color: var(--print-rule); }
   .service-sheet-contact { color: var(--print-secondary); }
   .service-sheet-notes, .service-sheet-arrival { border-color: var(--print-ink); }
+  .thermal-ticket { color: #000; background: #fff; margin: 0; print-color-adjust: exact; }
+  .thermal-80 { page: thermal-80; width: 76mm; }
+  .thermal-58 { page: thermal-58; width: 55mm; }
+  .thermal-ticket .thermal-row { break-inside: avoid; }
+  .thermal-ticket .bg-black { background: #000 !important; color: #fff !important; }
 }

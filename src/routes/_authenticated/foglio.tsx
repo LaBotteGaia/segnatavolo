@@ -3,12 +3,14 @@ import { maskPhone } from "@/lib/privacy";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { format, parseISO } from "date-fns";
 import { it } from "date-fns/locale";
-import { ArrowLeft, Printer } from "lucide-react";
+import { ArrowLeft, Printer, Receipt } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { RestaurantGate } from "@/components/RestaurantGate";
 import { extrasText, shiftCounters, shiftName, tableLabel, useReservations, useRooms, useTables, type Shift } from "@/lib/data";
 import { useServiceNote, APP_NAME } from "@/lib/extras";
-import { chronologicalServiceRows } from "@/lib/service-sheet";
+import { chronologicalServiceRows, thermalTextLines, type ThermalRow } from "@/lib/service-sheet";
 
 export const Route = createFileRoute("/_authenticated/foglio")({
   validateSearch: (s: Record<string, unknown>): { d: string; s: Shift } => ({
@@ -37,13 +39,52 @@ function Foglio() {
   const { data: note } = useServiceNote(d, s);
   const rows = chronologicalServiceRows(res.filter((r) => r.shift === s));
   const c = shiftCounters(rows);
+  const [askThermal, setAskThermal] = useState(false);
+  const [roll, setRoll] = useState<80 | 58>(80);
+  const [thermal, setThermal] = useState<null | "grafica" | "testo">(null);
+  useEffect(() => {
+    if (!thermal) return;
+    const done = () => setThermal(null);
+    window.addEventListener("afterprint", done);
+    const t = window.setTimeout(() => window.print(), 50);
+    return () => { window.clearTimeout(t); window.removeEventListener("afterprint", done); };
+  }, [thermal]);
+  const tRows: ThermalRow[] = rows.map((r) => ({
+    time: r.time, name: r.name + (r.outside ? " (F)" : ""), people: r.people,
+    table: r.table_ids.length ? tableLabel(r.table_ids, tables, rooms) + extrasText(r) : "--",
+    notes: r.notes, phone: r.phone ? (settings.printPhones ? r.phone : maskPhone(r.phone)) : null,
+  }));
+  const tHead = {
+    title: `${shiftName(s).toUpperCase()} - ${format(parseISO(d), "dd/MM/yyyy")}`,
+    subtitle: format(parseISO(d), "EEEE d MMMM yyyy", { locale: it }),
+    totals: `Coperti ${c.total} (Int ${c.inside} / Fuori ${c.outside}) - ${rows.length} pren.`,
+    note: note || null,
+  };
   return (
     <div className="service-sheet min-h-screen bg-background p-3 text-foreground sm:p-4 print:p-0">
       <div className="mb-4 flex flex-wrap gap-2 print:hidden">
         <Button asChild variant="secondary"><Link to="/agenda" search={{ d }}><ArrowLeft /> Torna all'agenda</Link></Button>
         <Button onClick={() => window.print()}><Printer /> Stampa / PDF</Button>
+        <Button variant="outline" onClick={() => setAskThermal(true)}><Receipt /> Stampa termica</Button>
       </div>
-      <div className="service-sheet-paper mx-auto max-w-4xl bg-card p-3 sm:p-6 print:max-w-none print:p-0">
+      <Dialog open={askThermal} onOpenChange={setAskThermal}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Stampa su stampante termica</DialogTitle>
+            <DialogDescription>Scegli la larghezza del rotolo e il tipo di stampa.</DialogDescription>
+          </DialogHeader>
+          <div role="group" aria-label="Larghezza rotolo" className="grid grid-cols-2 gap-2">
+            {([80, 58] as const).map((w) => <Button key={w} variant={roll === w ? "default" : "outline"} aria-pressed={roll === w} onClick={() => setRoll(w)}>Rotolo {w} mm</Button>)}
+          </div>
+          <div className="grid gap-2">
+            <Button size="lg" onClick={() => { setAskThermal(false); setThermal("grafica"); }}>Versione grafica</Button>
+            <Button size="lg" variant="secondary" onClick={() => { setAskThermal(false); setThermal("testo"); }}>Versione testuale</Button>
+          </div>
+          <p className="text-xs text-muted-foreground">Grafica: titoli grandi, tavoli in evidenza e riquadri. Testuale: solo caratteri a larghezza fissa, più rapida e leggibile su ogni stampante.</p>
+        </DialogContent>
+      </Dialog>
+      {thermal && <ThermalTicket mode={thermal} roll={roll} head={tHead} rows={tRows} />}
+      <div className={`service-sheet-paper ${thermal ? "print:hidden" : ""} mx-auto max-w-4xl bg-card p-3 sm:p-6 print:max-w-none print:p-0`}>
         <table aria-label="Prenotazioni del servizio" className="service-sheet-table w-full table-fixed border-collapse text-sm">
           <colgroup><col className="w-[49%]" /><col className="w-[13%]" /><col className="w-[20%]" /><col className="w-[11%]" /><col className="w-[7%]" /></colgroup>
           <thead>
@@ -75,6 +116,32 @@ function Foglio() {
           </tbody>
         </table>
       </div>
+    </div>
+  );
+}
+
+type TicketHead = { title: string; subtitle: string; totals: string; note: string | null };
+function ThermalTicket({ mode, roll, head, rows }: { mode: "grafica" | "testo"; roll: 80 | 58; head: TicketHead; rows: ThermalRow[] }) {
+  const cls = `thermal-ticket thermal-${roll} hidden print:block`;
+  if (mode === "testo") return <pre className={`${cls} font-mono text-[12px] leading-tight`}>{thermalTextLines(head, rows, roll === 80 ? 42 : 32).join("\n")}</pre>;
+  return (
+    <div className={`${cls} font-sans`}>
+      <div className="bg-black px-1 py-1 text-center text-[18px] font-black text-white">{head.title}</div>
+      <div className="text-center text-[12px] capitalize">{head.subtitle}</div>
+      <div className="my-1 border-y-2 border-black py-1 text-center text-[13px] font-bold">{head.totals}</div>
+      {head.note && <div className="mb-1 border border-black p-1 text-[11px]"><b>Note:</b> {head.note}</div>}
+      {rows.map((r, i) => (
+        <div key={i} className="thermal-row border-b border-dashed border-black py-1">
+          <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1">
+            <span className="text-[15px] font-black tabular-nums">{r.time || "--:--"}</span>
+            <span className="truncate text-[14px] font-bold">{r.name}</span>
+            <span className="rounded-sm border-2 border-black px-1 text-[14px] font-black">{r.people} p</span>
+          </div>
+          <div className="flex items-center gap-1 text-[12px]"><span className="bg-black px-1 font-bold text-white">{r.table}</span>{r.phone && <span className="tabular-nums">{r.phone}</span>}</div>
+          {r.notes && <div className="mt-0.5 border-l-4 border-black pl-1 text-[12px] font-semibold">{r.notes}</div>}
+        </div>
+      ))}
+      {!rows.length && <div className="py-2 text-center text-[13px]">Nessuna prenotazione</div>}
     </div>
   );
 }
