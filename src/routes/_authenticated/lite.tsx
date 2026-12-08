@@ -1,0 +1,117 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { useMemo, useState, type CSSProperties } from "react";
+import { RestaurantGate } from "@/components/RestaurantGate";
+import { compareTables, shiftCounters, tableLabel, useReservations, useRooms, useTables, type Shift } from "@/lib/data";
+import { useSettings } from "@/lib/membership";
+import { useActiveRestaurantId } from "@/lib/tenant";
+import { useServiceClock } from "@/lib/extras";
+import { serviceClock } from "@/lib/no-show";
+import { isRoomClosedFor } from "@/lib/rotation";
+import { walkinClock } from "@/lib/service-actions";
+import { liveTableState } from "@/lib/live-floor";
+import { supabase } from "@/integrations/supabase/client";
+
+export const Route = createFileRoute("/_authenticated/lite")({
+  head: () => ({
+    meta: [
+      { title: "Versione leggera — Segnatavolo" },
+      { name: "description", content: "Arrivi del giorno e stato tavoli per terminali e browser datati." },
+      { property: "og:title", content: "Versione leggera — Segnatavolo" },
+      { property: "og:description", content: "Arrivi del giorno e stato tavoli per terminali e browser datati." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: () => <RestaurantGate><LitePage /></RestaurantGate>,
+});
+
+// Solo stili in linea: i vecchi browser (Chrome 69) ignorano i fogli di stile moderni.
+const S = {
+  page: { fontFamily: "Arial, Helvetica, sans-serif", background: "#fff", color: "#111", minHeight: "100vh", padding: 10, boxSizing: "border-box", fontSize: 18 },
+  bar: { display: "flex", flexWrap: "wrap", alignItems: "center", marginBottom: 10 },
+  btn: { fontSize: 18, padding: "12px 16px", margin: "0 8px 8px 0", border: "2px solid #111", background: "#fff", color: "#111", borderRadius: 6 },
+  on: { background: "#111", color: "#fff" },
+  row: { display: "flex", alignItems: "center", borderBottom: "1px solid #bbb", padding: "10px 0" },
+  arrive: { fontSize: 18, padding: "14px 10px", width: 150, border: "2px solid #111", borderRadius: 6, background: "#fff", color: "#111", marginLeft: 8 },
+  grid: { display: "flex", flexWrap: "wrap" },
+} satisfies Record<string, CSSProperties>;
+const TILE = {
+  free: { background: "#d9f2dd", border: "3px solid #1b7a2e" },
+  incoming: { background: "#ffe9b8", border: "3px solid #b26a00" },
+  seated: { background: "#f8d0d0", border: "3px solid #a11" },
+} satisfies Record<string, CSSProperties>;
+
+function LitePage() {
+  const now = useServiceClock();
+  const settings = useSettings();
+  const qc = useQueryClient();
+  const restaurantId = useActiveRestaurantId();
+  const clock = serviceClock(now);
+  const current = walkinClock(now, settings).shift as Shift;
+  const [shift, setShift] = useState<Shift>(current);
+  const [view, setView] = useState<"arrivi" | "sala">("arrivi");
+  const [busy, setBusy] = useState<string | null>(null);
+  const { data: all = [], isLoading } = useReservations(clock.date);
+  const { data: rooms = [] } = useRooms();
+  const { data: tables = [] } = useTables();
+  const rows = useMemo(() => all.filter((r) => r.shift === shift && !r.no_show).sort((a, b) => a.time.localeCompare(b.time)), [all, shift]);
+  const counters = shiftCounters(rows);
+  const openRooms = useMemo(() => rooms.filter((r) => !isRoomClosedFor(r, clock.date, shift)), [rooms, clock.date, shift]);
+  const gridTables = useMemo(() => { const open = new Set(openRooms.map((r) => r.id)); return tables.filter((t) => open.has(t.room_id)).sort(compareTables(openRooms)); }, [tables, openRooms]);
+
+  const toggle = async (id: string, v: boolean) => {
+    setBusy(id);
+    const { error } = await supabase.from("reservations").update({ arrived: v, no_show: false }).eq("id", id).eq("restaurant_id", restaurantId ?? "");
+    setBusy(null);
+    if (error) { window.alert("Salvataggio non riuscito, riprova."); return; }
+    void qc.invalidateQueries({ queryKey: ["reservations"] });
+  };
+  const shifts: [Shift, string][] = [["pranzo", "Pranzo"], ["sera", "Cena"]];
+  const [y, m, d] = clock.date.split("-");
+
+  return (
+    <div style={S.page}>
+      <div style={S.bar}>
+        <strong style={{ fontSize: 22, marginRight: 14 }}>{d}/{m}/{y}</strong>
+        {shifts.map(([k, l]) => <button key={k} type="button" style={{ ...S.btn, ...(shift === k ? S.on : {}) }} onClick={() => setShift(k)}>{l}</button>)}
+        <span style={{ width: 12 }} />
+        <button type="button" style={{ ...S.btn, ...(view === "arrivi" ? S.on : {}) }} onClick={() => setView("arrivi")}>Arrivi</button>
+        <button type="button" style={{ ...S.btn, ...(view === "sala" ? S.on : {}) }} onClick={() => setView("sala")}>Sala Live</button>
+        <button type="button" style={S.btn} onClick={() => void qc.invalidateQueries({ queryKey: ["reservations"] })}>Aggiorna</button>
+        <Link to="/agenda" style={{ ...S.btn, textDecoration: "none" }}>Versione completa</Link>
+      </div>
+      <div style={{ marginBottom: 8 }}>Coperti {counters.total} · da arrivare {counters.pending} · interni {counters.inside} · fuori {counters.outside}</div>
+
+      {isLoading ? <p>Caricamento…</p> : view === "arrivi" ? (
+        rows.length === 0 ? <p>Nessuna prenotazione per questo turno.</p> : rows.map((r) => (
+          <div key={r.id} style={{ ...S.row, opacity: r.arrived ? 0.55 : 1 }}>
+            <div style={{ width: 70, fontWeight: "bold" }}>{r.time.slice(0, 5)}</div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontWeight: "bold" }}>{r.name} · {r.people} pax</div>
+              <div style={{ fontSize: 15 }}>Tavolo {tableLabel(r.table_ids, tables, rooms) || "—"}{r.notes ? " · " + r.notes : ""}</div>
+            </div>
+            <button type="button" disabled={busy === r.id} style={{ ...S.arrive, ...(r.arrived ? S.on : {}) }} onClick={() => void toggle(r.id, !r.arrived)}>
+              {r.arrived ? "✓ Arrivato" : "Segna arrivo"}
+            </button>
+          </div>
+        ))
+      ) : (
+        <>
+          <div style={{ marginBottom: 8, fontSize: 15 }}>Verde libero · Arancio in arrivo · Rosso seduto</div>
+          <div style={S.grid}>
+            {gridTables.map((t) => {
+              const st = liveTableState(t.id, rows, shift === current ? clock.minutes : 0, settings);
+              return (
+                <div key={t.id} style={{ ...TILE[st.kind], width: 120, minHeight: 82, margin: "0 8px 8px 0", padding: 6, borderRadius: 6, boxSizing: "border-box" }}>
+                  <div style={{ fontWeight: "bold", fontSize: 20 }}>{t.name} <span style={{ fontSize: 14, fontWeight: "normal" }}>({t.seats})</span></div>
+                  <div style={{ fontSize: 14 }}>{st.kind === "free" ? "Libero" : st.kind === "seated" ? st.res.name + " fino " + st.until : st.res.name + " " + st.at.slice(0, 5)}</div>
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

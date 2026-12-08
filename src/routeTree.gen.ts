@@ -17,6 +17,7 @@ import { Route as TerminiRouteImport } from './routes/termini'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedAgendaRouteImport } from './routes/_authenticated/agenda'
 import { Route as AuthenticatedFoglioRouteImport } from './routes/_authenticated/foglio'
+import { Route as AuthenticatedLiteRouteImport } from './routes/_authenticated/lite'
 import { Route as AuthenticatedRegoleRouteImport } from './routes/_authenticated/regole'
 import { Route as AuthenticatedRubricaRouteImport } from './routes/_authenticated/rubrica'
 import { Route as AuthenticatedSaleRouteImport } from './routes/_authenticated/sale'
@@ -67,6 +68,11 @@ const AuthenticatedAgendaRoute = AuthenticatedAgendaRouteImport.update({
 const AuthenticatedFoglioRoute = AuthenticatedFoglioRouteImport.update({
   id: '/foglio',
   path: '/foglio',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedLiteRoute = AuthenticatedLiteRouteImport.update({
+  id: '/lite',
+  path: '/lite',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedRegoleRoute = AuthenticatedRegoleRouteImport.update({
@@ -140,6 +146,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AuthenticatedAdminRoute
   '/agenda': typeof AuthenticatedAgendaRoute
   '/foglio': typeof AuthenticatedFoglioRoute
+  '/lite': typeof AuthenticatedLiteRoute
   '/regole': typeof AuthenticatedRegoleRoute
   '/rubrica': typeof AuthenticatedRubricaRoute
   '/sale': typeof AuthenticatedSaleRoute
@@ -161,6 +168,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AuthenticatedAdminRoute
   '/agenda': typeof AuthenticatedAgendaRoute
   '/foglio': typeof AuthenticatedFoglioRoute
+  '/lite': typeof AuthenticatedLiteRoute
   '/regole': typeof AuthenticatedRegoleRoute
   '/rubrica': typeof AuthenticatedRubricaRoute
   '/sale': typeof AuthenticatedSaleRoute
@@ -184,6 +192,7 @@ export interface FileRoutesById {
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/agenda': typeof AuthenticatedAgendaRoute
   '/_authenticated/foglio': typeof AuthenticatedFoglioRoute
+  '/_authenticated/lite': typeof AuthenticatedLiteRoute
   '/_authenticated/regole': typeof AuthenticatedRegoleRoute
   '/_authenticated/rubrica': typeof AuthenticatedRubricaRoute
   '/_authenticated/sale': typeof AuthenticatedSaleRoute
@@ -207,6 +216,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/agenda'
     | '/foglio'
+    | '/lite'
     | '/regole'
     | '/rubrica'
     | '/sale'
@@ -228,6 +238,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/agenda'
     | '/foglio'
+    | '/lite'
     | '/regole'
     | '/rubrica'
     | '/sale'
@@ -250,6 +261,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin'
     | '/_authenticated/agenda'
     | '/_authenticated/foglio'
+    | '/_authenticated/lite'
     | '/_authenticated/regole'
     | '/_authenticated/rubrica'
     | '/_authenticated/sale'
@@ -335,6 +347,13 @@ declare module '@tanstack/react-router' {
       path: '/foglio'
       fullPath: '/foglio'
       preLoaderRoute: typeof AuthenticatedFoglioRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/lite': {
+      id: '/_authenticated/lite'
+      path: '/lite'
+      fullPath: '/lite'
+      preLoaderRoute: typeof AuthenticatedLiteRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/regole': {
@@ -428,6 +447,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
   AuthenticatedAgendaRoute: typeof AuthenticatedAgendaRoute
   AuthenticatedFoglioRoute: typeof AuthenticatedFoglioRoute
+  AuthenticatedLiteRoute: typeof AuthenticatedLiteRoute
   AuthenticatedRegoleRoute: typeof AuthenticatedRegoleRoute
   AuthenticatedRubricaRoute: typeof AuthenticatedRubricaRoute
   AuthenticatedSaleRoute: typeof AuthenticatedSaleRoute
@@ -439,6 +459,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminRoute: AuthenticatedAdminRoute,
   AuthenticatedAgendaRoute: AuthenticatedAgendaRoute,
   AuthenticatedFoglioRoute: AuthenticatedFoglioRoute,
+  AuthenticatedLiteRoute: AuthenticatedLiteRoute,
   AuthenticatedRegoleRoute: AuthenticatedRegoleRoute,
   AuthenticatedRubricaRoute: AuthenticatedRubricaRoute,
   AuthenticatedSaleRoute: AuthenticatedSaleRoute,
