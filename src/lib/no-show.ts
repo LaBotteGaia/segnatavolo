@@ -5,9 +5,14 @@ export type Reliability = { count: number; noShows: number; last: string | null;
 
 /** Restaurant service dates and deadlines use the restaurant's Italian timezone. */
 export function serviceClock(now: Date) {
-  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(now);
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false, hourCycle: "h23" }).formatToParts(now);
   const get = (key: string) => parts.find((p) => p.type === key)?.value ?? "";
-  return { date: `${get("year")}-${get("month")}-${get("day")}`, minutes: Number(get("hour")) * 60 + Number(get("minute")) };
+  // Browser datati (Chrome 69) ignorano hourCycle e usano 12 ore con AM/PM o "24" a mezzanotte.
+  let hour = Number(get("hour")) % 24;
+  const period = get("dayPeriod").toLowerCase();
+  if (period.startsWith("p") && hour < 12) hour += 12;
+  if (period.startsWith("a") && hour === 12) hour = 0;
+  return { date: `${get("year")}-${get("month")}-${get("day")}`, minutes: hour * 60 + Number(get("minute")) };
 }
 
 export function serviceEnded(r: HistoryRow, ranges: Ranges, now: Date): boolean {

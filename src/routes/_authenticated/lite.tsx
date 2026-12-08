@@ -3,13 +3,14 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState, type CSSProperties } from "react";
 import { RestaurantGate } from "@/components/RestaurantGate";
 import { compareTables, shiftCounters, tableLabel, useReservations, useRooms, useTables, type Shift } from "@/lib/data";
-import { useSettings } from "@/lib/membership";
+import { useSettings, useWalkinBuffer } from "@/lib/membership";
 import { useActiveRestaurantId } from "@/lib/tenant";
 import { useServiceClock } from "@/lib/extras";
 import { serviceClock } from "@/lib/no-show";
 import { isRoomClosedFor } from "@/lib/rotation";
-import { walkinClock } from "@/lib/service-actions";
-import { liveTableState } from "@/lib/live-floor";
+import { walkinClock, walkinValues } from "@/lib/service-actions";
+import { limitedStay, liveTableState, nextBookingOn, walkinFit } from "@/lib/live-floor";
+import { toMin } from "@/lib/rotation";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/_authenticated/lite")({
@@ -52,6 +53,10 @@ function LitePage() {
   const [shift, setShift] = useState<Shift>(current);
   const [view, setView] = useState<"arrivi" | "sala">("arrivi");
   const [busy, setBusy] = useState<string | null>(null);
+  const [pick, setPick] = useState<string | null>(null);
+  const [people, setPeople] = useState(2);
+  const walkinBuffer = useWalkinBuffer();
+  const isNow = shift === current;
   const { data: all = [], isLoading } = useReservations(clock.date);
   const { data: rooms = [] } = useRooms();
   const { data: tables = [] } = useTables();
@@ -66,6 +71,23 @@ function LitePage() {
     setBusy(null);
     if (error) { window.alert("Salvataggio non riuscito, riprova."); return; }
     void qc.invalidateQueries({ queryKey: ["reservations"] });
+  };
+  const refresh = () => { void qc.invalidateQueries({ queryKey: ["reservations"] }); };
+  const seat = async () => {
+    const t = tables.find((x) => x.id === pick);
+    if (!t) return;
+    const fit = walkinFit(t, people);
+    if (fit === "too_small") { window.alert("Il tavolo " + t.name + " non può ospitare " + people + " persone."); return; }
+    if (fit === "scomodo" && !window.confirm("Al tavolo " + t.name + " " + people + " persone staranno strette. Accomodare comunque?")) return;
+    const next = nextBookingOn([t.id], rows, clock.minutes);
+    const lim = next ? limitedStay(toMin(next.time), clock.minutes, { ...settings, buffer: walkinBuffer }) : null;
+    if (next && lim && !lim.allowed) { window.alert("Tavolo " + t.name + " prenotato alle " + next.time.slice(0, 5) + ": tempo insufficiente."); return; }
+    if (next && lim && !window.confirm("Tavolo " + t.name + " prenotato alle " + next.time.slice(0, 5) + " (" + next.name + "). Il tavolo deve liberarsi entro le " + lim.until + ". Accomodare?")) return;
+    setBusy("walkin");
+    const { error } = await supabase.rpc(next && lim ? "seat_walkin_limited" : "create_service_walkin", walkinValues("", people, t.id));
+    setBusy(null);
+    if (error) { window.alert("Accomodo non riuscito: " + error.message); refresh(); return; }
+    setPick(null); refresh();
   };
   const shifts: [Shift, string][] = [["pranzo", "Pranzo"], ["sera", "Cena"]];
   const [y, m, d] = clock.date.split("-");
@@ -98,12 +120,23 @@ function LitePage() {
         ))
       ) : (
         <>
-          <div style={{ marginBottom: 8, fontSize: 15 }}>Verde libero · Arancio in arrivo · Rosso seduto</div>
+          <div style={{ marginBottom: 8, fontSize: 15 }}>Verde libero · Arancio in arrivo · Rosso seduto{isNow ? " · Tocca un tavolo verde per accomodare un passante" : ""}</div>
+          {pick && (
+            <div style={{ border: "3px solid #111", borderRadius: 6, padding: 8, marginBottom: 10, background: "#fff" }}>
+              <strong>Passante al tavolo {tables.find((x) => x.id === pick)?.name}: persone</strong>
+              <div style={{ marginTop: 6 }}>
+                {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <button key={n} type="button" style={{ ...S.btn, minWidth: 52, ...(people === n ? S.on : {}) }} onClick={() => setPeople(n)}>{n}</button>)}
+                <button type="button" disabled={busy === "walkin"} style={{ ...S.btn, ...S.on }} onClick={() => void seat()}>{busy === "walkin" ? "Salvo…" : "Accomoda"}</button>
+                <button type="button" style={S.btn} onClick={() => setPick(null)}>Annulla</button>
+              </div>
+            </div>
+          )}
           <div style={S.grid}>
             {gridTables.map((t) => {
-              const st = liveTableState(t.id, rows, shift === current ? clock.minutes : 0, settings);
+              const st = liveTableState(t.id, rows, isNow ? clock.minutes : 0, settings);
+              const can = isNow && st.kind === "free";
               return (
-                <div key={t.id} style={{ ...TILE[st.kind], width: 120, minHeight: 82, margin: "0 8px 8px 0", padding: 6, borderRadius: 6, boxSizing: "border-box" }}>
+                <div key={t.id} role={can ? "button" : undefined} onClick={can ? () => { setPick(t.id); setPeople(Math.min(Math.max(t.coperti_comodi ?? t.seats, 1), 8)); } : undefined} style={{ ...TILE[st.kind], outline: pick === t.id ? "4px solid #111" : undefined, width: 120, minHeight: 82, margin: "0 8px 8px 0", padding: 6, borderRadius: 6, boxSizing: "border-box" }}>
                   <div style={{ fontWeight: "bold", fontSize: 20 }}>{t.name} <span style={{ fontSize: 14, fontWeight: "normal" }}>({t.seats})</span></div>
                   <div style={{ fontSize: 14 }}>{st.kind === "free" ? "Libero" : st.kind === "seated" ? st.res.name + " fino " + st.until : st.res.name + " " + st.at.slice(0, 5)}</div>
                 </div>
