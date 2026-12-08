@@ -9,6 +9,8 @@ import { VitePWA } from "vite-plugin-pwa";
 
 export default defineConfig({
   vite: {
+    // Bundle client leggibile anche da Chromium 69 / Android 5 (sintassi trascritta).
+    build: { target: ["chrome69", "safari12"], cssTarget: ["chrome69", "safari12"] },
     plugins: [VitePWA({
       strategies: "generateSW",
       filename: "sw.js",

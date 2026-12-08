@@ -40,3 +40,4 @@
 
 - Live floor (live-floor.ts): states from arrived flags and rotation intervals; seat_walkin_freed/limited RPCs; walkinFit is the single walk-in capacity rule (bigger ok, over comfort confirm, over max blocked), mirrored in SQL.
 - Exports escape HTML; service-sheet.ts orders print.
+- Legacy browsers: ES5 legacy-boot.ts first in __root head (polyfills, ?debug=1 overlay), build target chrome69; plugin-legacy unusable (no index.html).

@@ -19,6 +19,7 @@ import { AssistBanner } from "@/components/AssistBanner";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { LEGACY_BOOT_SCRIPT } from "@/lib/legacy-boot";
 
 function NotFoundComponent() {
   return (
@@ -104,6 +105,7 @@ function RootShell({ children }: { children: ReactNode }) {
   return (
     <html lang="it" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: LEGACY_BOOT_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: "try{var t=localStorage.getItem('segnatavolo-theme');if(t==='dark'||t==='eink')document.documentElement.classList.add(t)}catch(e){}" }} />
         <HeadContent />
       </head>

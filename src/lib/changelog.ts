@@ -2,6 +2,7 @@
 export type Release = { version: string; date: string; items: string[] };
 
 export const CHANGELOG: Release[] = [
+  { version: 'v0.8.50-alpha', date: '8 dicembre 2026', items: ['Migliore compatibilità con dispositivi Android datati: codice tradotto per browser più vecchi e funzioni mancanti integrate.', 'Diagnostica: aggiungendo ?debug=1 all’indirizzo, gli errori compaiono in un riquadro rosso in cima alla pagina.'] },
   { version: 'v0.8.49-alpha', date: '4 dicembre 2026', items: ['Modulo di prenotazione online in 4 passaggi: Data, Coperti, Orario, Contatti. Vengono proposti solo gli orari con un tavolo adatto al gruppo.', 'Meno richieste al server: le disponibilità si caricano solo alla scelta dell’orario e si aggiornano con minore frequenza.'] },
   { version: 'v0.8.48-alpha', date: '4 dicembre 2026', items: ['Le email di richiesta online al ristorante riportano telefono ed email del cliente; Rispondi dal programma di posta indirizza direttamente al cliente, mantenendo il mittente del locale e i link Accetta/Rifiuta.'] },
   { version: 'v0.8.47-alpha', date: '15 novembre 2026', items: ['Corretto lo scorrimento verticale delle pagine dell’agenda in orizzontale: anche sugli schermi bassi ogni pagina scorre interamente, senza nascondere prenotazioni e comandi.'] },
