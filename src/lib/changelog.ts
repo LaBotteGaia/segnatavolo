@@ -2,6 +2,7 @@
 export type Release = { version: string; date: string; items: string[] };
 
 export const CHANGELOG: Release[] = [
+  { version: 'v0.8.52-alpha', date: '8 dicembre 2026', items: ['Terminali e Android datati (es. cassa RCH): risolto il blocco su "Sfoglio l’agenda…" causato da funzioni mancanti nel browser.'] },
   { version: 'v0.8.51-alpha', date: '8 dicembre 2026', items: ['Foglio di Sala: nuovo pulsante Stampa termica per stampanti a rotolo ESC/POS (80 o 58 mm), con scelta tra versione grafica e testuale.'] },
   { version: 'v0.8.50-alpha', date: '8 dicembre 2026', items: ['Migliore compatibilità con dispositivi Android datati: codice tradotto per browser più vecchi e funzioni mancanti integrate.', 'Diagnostica: aggiungendo ?debug=1 all’indirizzo, gli errori compaiono in un riquadro rosso in cima alla pagina.'] },
   { version: 'v0.8.49-alpha', date: '4 dicembre 2026', items: ['Modulo di prenotazione online in 4 passaggi: Data, Coperti, Orario, Contatti. Vengono proposti solo gli orari con un tavolo adatto al gruppo.', 'Meno richieste al server: le disponibilità si caricano solo alla scelta dell’orario e si aggiornano con minore frequenza.'] },

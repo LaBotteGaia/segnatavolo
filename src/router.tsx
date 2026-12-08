@@ -29,7 +29,7 @@ export const getRouter = () => {
   const router = createRouter({
     routeTree,
     context: { queryClient },
-    scrollRestoration: true,
+    scrollRestoration: () => false,
     defaultPreloadStaleTime: 0,
     defaultOnCatch: (err: unknown) => { if (typeof window !== "undefined" && isStaleChunkError((err as Error)?.message)) reloadOnceForStaleChunk(); },
     defaultPendingMs: 300,

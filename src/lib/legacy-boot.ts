@@ -5,6 +5,7 @@
 export const LEGACY_BOOT_SCRIPT = [
   "(function(){",
   "var w=window;",
+  "if(typeof w.globalThis==='undefined'){try{Object.defineProperty(w,'globalThis',{value:w,writable:true,configurable:true});}catch(e){w.globalThis=w;}}",
   "if(w.location.search.indexOf('debug=1')!==-1){",
   "var show=function(m,s){try{var b=document.getElementById('st-debug');if(!b){b=document.createElement('pre');b.id='st-debug';b.setAttribute('style','position:fixed;top:0;left:0;right:0;z-index:2147483647;margin:0;padding:8px;max-height:50vh;overflow:auto;background:#b00020;color:#fff;font:12px monospace;white-space:pre-wrap');(document.body||document.documentElement).appendChild(b);}b.textContent+=String(m)+(s?'\\n'+s:'')+'\\n\\n';}catch(e){}};",
   "w.onerror=function(m,src,l,c,e){show(m+' ('+src+':'+l+':'+c+')',e&&e.stack);};",
