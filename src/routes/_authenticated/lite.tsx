@@ -9,7 +9,7 @@ import { useServiceClock } from "@/lib/extras";
 import { serviceClock } from "@/lib/no-show";
 import { isRoomClosedFor } from "@/lib/rotation";
 import { walkinClock, walkinValues } from "@/lib/service-actions";
-import { limitedStay, liveTableState, nextBookingOn, walkinFit } from "@/lib/live-floor";
+import { arrivalPatch, freePatch, limitedStay, liveTableState, nextBookingOn, walkinFit } from "@/lib/live-floor";
 import { toMin } from "@/lib/rotation";
 import { supabase } from "@/integrations/supabase/client";
 import { clearAssist } from "@/lib/assist";
@@ -74,6 +74,16 @@ export function LitePage() {
     if (error) { window.alert("Salvataggio non riuscito, riprova."); return; }
     void qc.invalidateQueries({ queryKey: ["reservations"] });
   };
+  /** Tocco su tavolo: in arrivo → arrivato con timer da adesso; seduto → liberato subito. */
+  const tapTable = async (st: ReturnType<typeof liveTableState>) => {
+    if (st.kind === "free") return;
+    const patch = st.kind === "incoming" ? arrivalPatch(st.res, clock.minutes, settings) : freePatch(st.res, clock.minutes);
+    setBusy("tap");
+    const { error } = await supabase.from("reservations").update(patch).eq("id", st.res.id).eq("restaurant_id", restaurantId ?? "");
+    setBusy(null);
+    if (error) window.alert("Salvataggio non riuscito, riprova.");
+    refresh();
+  };
   const refresh = () => { void qc.invalidateQueries({ queryKey: ["reservations"] }); };
   /** Uscita dall'account su questo terminale: svuota la cache, chiude la sessione e riporta alla pagina di accesso. */
   const logout = async () => {
@@ -133,7 +143,7 @@ export function LitePage() {
         ))
       ) : (
         <>
-          <div style={{ marginBottom: 8, fontSize: 15 }}>Verde libero · Arancio in arrivo · Rosso seduto{isNow ? " · Tocca un tavolo verde per accomodare un passante" : ""}</div>
+          <div style={{ marginBottom: 8, fontSize: 15 }}>Verde libero · Arancio in arrivo · Rosso seduto{isNow ? " · Verde: accomoda passante · Arancio: segna arrivo · Rosso: libera" : ""}</div>
           {pick && (
             <div style={{ border: "3px solid #111", borderRadius: 6, padding: 8, marginBottom: 10, background: "#fff" }}>
               <strong>Passante al tavolo {tables.find((x) => x.id === pick)?.name}: persone</strong>
@@ -147,9 +157,10 @@ export function LitePage() {
           <div style={S.grid}>
             {gridTables.map((t) => {
               const st = liveTableState(t.id, rows, isNow ? clock.minutes : 0, settings);
-              const can = isNow && st.kind === "free";
+              const can = isNow && busy !== "tap";
+              const onTap = () => { if (st.kind === "free") { setPick(t.id); setPeople(Math.min(Math.max(t.coperti_comodi ?? t.seats, 1), 8)); } else void tapTable(st); };
               return (
-                <div key={t.id} role={can ? "button" : undefined} onClick={can ? () => { setPick(t.id); setPeople(Math.min(Math.max(t.coperti_comodi ?? t.seats, 1), 8)); } : undefined} style={{ ...TILE[st.kind], outline: pick === t.id ? "4px solid #111" : undefined, width: 120, minHeight: 82, margin: "0 8px 8px 0", padding: 6, borderRadius: 6, boxSizing: "border-box" }}>
+                <div key={t.id} role={can ? "button" : undefined} onClick={can ? onTap : undefined} style={{ ...TILE[st.kind], outline: pick === t.id ? "4px solid #111" : undefined, width: 120, minHeight: 82, margin: "0 8px 8px 0", padding: 6, borderRadius: 6, boxSizing: "border-box" }}>
                   <div style={{ fontWeight: "bold", fontSize: 20 }}>{t.name} <span style={{ fontSize: 14, fontWeight: "normal" }}>({t.seats})</span></div>
                   <div style={{ fontSize: 14 }}>{st.kind === "free" ? "Libero" : st.kind === "seated" ? st.res.name + " fino " + st.until : st.res.name + " " + st.at.slice(0, 5)}</div>
                 </div>

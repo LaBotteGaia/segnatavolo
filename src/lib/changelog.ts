@@ -2,6 +2,7 @@
 export type Release = { version: string; date: string; items: string[] };
 
 export const CHANGELOG: Release[] = [
+  { version: 'v0.8.58-alpha', date: '8 dicembre 2026', items: ['Sala Live (completa e leggera): primo tocco su un tavolo in arrivo segna l’arrivo e avvia i timer da quel momento; tocco su un tavolo seduto lo libera subito.'] },
   { version: 'v0.8.57-alpha', date: '8 dicembre 2026', items: ['Versione leggera: nuovo pulsante Esci con conferma per chiudere la sessione sul terminale.'] },
   { version: 'v0.8.56-alpha', date: '8 dicembre 2026', items: ["Versione leggera: Sala Live allineata all'agenda anche sui browser datati", "Versione leggera: accomoda un passante toccando un tavolo libero"] },
   { version: 'v0.8.55-alpha', date: '8 dicembre 2026', items: ['Nuova versione leggera /lite per terminali e browser datati: arrivi del giorno con spunta e stato tavoli semplificato.'] },

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { arrivalsLists, liveCounters, liveTableState, movedTableIds, seatedSinceLabel, swappedTableIds } from "@/lib/live-floor";
+import type { LiveRes } from "@/lib/live-floor";
 
 const cfg = { duration: 90, buffer: 15 };
 const res = (id: string, time: string, table: string, arrived: boolean, extra: Record<string, unknown> = {}) =>
@@ -93,5 +94,23 @@ describe("permanenza massima vincolata", () => {
   it("badge urgente sotto i 15 minuti", () => {
     expect(maxStayBadge("21:00", 20 * 60 + 50)).toEqual({ label: "⏳ Max fino alle 21:00 (10 min rimanenti)", urgent: true });
     expect(maxStayBadge("21:00", 20 * 60)?.urgent).toBe(false);
+  });
+});
+
+describe("tocchi rapidi Sala Live", () => {
+  it("arrivo in ritardo: i timer partono da adesso", async () => {
+    const { arrivalPatch } = await import("@/lib/live-floor");
+    const r = res("a", "20:00", "t1", false) as LiveRes;
+    const p = arrivalPatch(r, 20 * 60 + 10, cfg);
+    expect(p).toMatchObject({ arrived: true, duration_min: 100 });
+    expect(liveTableState("t1", [{ ...r, ...p }], 21 * 60 + 45, cfg).kind).toBe("seated");
+  });
+  it("arrivo in anticipo: tavolo subito seduto", () => {
+    expect(liveTableState("t1", [res("a", "20:20", "t1", true)], 20 * 60, cfg).kind).toBe("seated");
+  });
+  it("secondo tocco: tavolo libero subito", async () => {
+    const { freePatch } = await import("@/lib/live-floor");
+    const r = res("a", "20:00", "t1", true) as LiveRes;
+    expect(liveTableState("t1", [{ ...r, ...freePatch(r, 20 * 60 + 40) }], 20 * 60 + 40, cfg).kind).toBe("free");
   });
 });

@@ -26,8 +26,9 @@ export function liveTableState(tableId: string, rows: LiveRes[], nowMin: number,
     if (r.no_show || !r.table_ids.includes(tableId)) continue;
     const it = interval(r, cfg);
     if (isNaN(it.start)) continue;
-    if (r.arrived && nowMin >= it.start && nowMin < it.free) {
-      return { kind: "seated", res: r, sinceMin: nowMin - it.start, until: it.free >= 24 * 60 ? "fine serata" : fmt(it.free) };
+    // Arrivato anche in anticipo (entro la finestra "in arrivo"): il tavolo è già seduto.
+    if (r.arrived && nowMin >= it.start - soon && nowMin < it.free && it.free > it.start) {
+      return { kind: "seated", res: r, sinceMin: Math.max(0, nowMin - it.start), until: it.free >= 24 * 60 ? "fine serata" : fmt(it.free) };
     }
     if (!r.arrived && it.start >= nowMin - LATE_GRACE_MINUTES && it.start <= nowMin + soon) {
       if (!incoming || it.start < incoming.start) incoming = { res: r, at: r.time, start: it.start };
@@ -164,4 +165,18 @@ export function arrivalCountdown(startMin: number, nowMin: number): { label: str
   if (d < 0) return { label: `In ritardo di ${hoursMinutes(-d)}`, tone: "late" };
   if (d === 0) return { label: "Arrivo ora", tone: "urgent" };
   return { label: `Arrivo tra ${hoursMinutes(d)}`, tone: d <= 15 ? "urgent" : d <= 30 ? "soon" : "later" };
+}
+
+/** Primo tocco su un tavolo in arrivo: segna arrivato e fa partire permanenza e sbarazzo da adesso (allunga la durata del ritardo). */
+export function arrivalPatch(r: LiveRes, nowMin: number, cfg: RotationCfg) {
+  const start = toMin(r.time);
+  const d = r.duration_min ?? cfg.duration;
+  if (isNaN(start) || d < 0) return { arrived: true, no_show: false };
+  return { arrived: true, no_show: false, duration_min: Math.max(0, nowMin - start) + d };
+}
+
+/** Secondo tocco su un tavolo seduto: lo libera subito chiudendo la seduta adesso, senza sbarazzo. */
+export function freePatch(r: LiveRes, nowMin: number) {
+  const start = toMin(r.time);
+  return { duration_min: isNaN(start) ? 0 : Math.max(0, nowMin - start), buffer_min: 0 };
 }

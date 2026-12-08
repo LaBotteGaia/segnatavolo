@@ -1,3 +1,4 @@
+type ResPatch = { arrived?: boolean; no_show?: boolean; duration_min?: number | null; buffer_min?: number | null };
 import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
@@ -17,7 +18,7 @@ import { serviceClock } from "@/lib/no-show";
 import { isRoomClosedFor } from "@/lib/rotation";
 import { walkinClock, walkinValues, WALKIN_DEFAULT_PEOPLE } from "@/lib/service-actions";
 import { refreshService } from "@/lib/recycle-bin";
-import { arrivalCountdown, arrivalsLists, hoursMinutes, limitedStay, liveCounters, liveTableState, maxStayBadge, movedTableIds, walkinFit, nextBookingOn, seatedSinceLabel, swappedTableIds, type LiveRes, type LiveTableState } from "@/lib/live-floor";
+import { arrivalCountdown, arrivalPatch, arrivalsLists, freePatch, hoursMinutes, limitedStay, liveCounters, liveTableState, maxStayBadge, movedTableIds, walkinFit, nextBookingOn, seatedSinceLabel, swappedTableIds, type LiveRes, type LiveTableState } from "@/lib/live-floor";
 import { calculateBestTableAssignment } from '@/lib/allocation';
 import { tableState } from '@/lib/rotation';
 import { supabase } from "@/integrations/supabase/client";
@@ -225,8 +226,20 @@ export function LiveFloorMode({ open, onOpenChange }: { open: boolean; onOpenCha
       if (st.kind === "seated") { const occ = st.res.name, until = st.until; return checkFit(t, w.people, () => setConfirmFreed({ table: t, occName: occ, until })); }
       return checkFit(t, w.people, () => tryWalkin(t, w));
     }
-    if (st.kind === "free" || st.kind === "incoming") return setWalkin({ people: WALKIN_DEFAULT_PEOPLE, name: "Passante", targetId: t.id });
-    if (st.kind === "seated") setSelected({ res: st.res, tableId: t.id });
+    if (st.kind === "incoming") return void quickUpdate(st.res, arrivalPatch(st.res, clock.minutes, settings), `${st.res.name} arrivato al T.${t.name}: timer avviati`);
+    if (st.kind === "seated") return void quickUpdate(st.res, freePatch(st.res, clock.minutes), `T.${t.name} liberato (${st.res.name} uscito)`, { arrived: st.res.arrived, duration_min: st.res.duration_min ?? null, buffer_min: st.res.buffer_min ?? null });
+    if (st.kind === "free") return setWalkin({ people: WALKIN_DEFAULT_PEOPLE, name: "Passante", targetId: t.id });
+  };
+
+  /** Aggiornamento rapido da tocco tavolo (arrivo o liberazione), con Annulla quando c'è uno stato da ripristinare. */
+  const quickUpdate = async (r: LiveRes, patch: ResPatch, msg: string, undo?: ResPatch) => {
+    setBusy(true);
+    try {
+      const { error } = await supabase.from("reservations").update(patch).eq("id", r.id).eq("restaurant_id", restaurantId ?? "");
+      if (error) return void toast.error(error.message);
+      toast.success(msg, undo ? { action: { label: "Annulla", onClick: () => void supabase.from("reservations").update(undo).eq("id", r.id).eq("restaurant_id", restaurantId ?? "").then(() => refreshService(qc)) } } : undefined);
+      await refreshService(qc);
+    } finally { setBusy(false); }
   };
 
   const dateLabel = format(parseISO(clock.date), "EEEE d MMMM", { locale: it }).replace(/^\w/, (c) => c.toUpperCase());
