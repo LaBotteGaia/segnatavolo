@@ -29,9 +29,10 @@ export function bookingDateAllowed(date: string, today: string, policy: BookingP
   return distance >= (policy.allow_same_day_online ? 0 : 1) && distance <= policy.booking_window_days;
 }
 
-export function reconfirmationBadge(row: { date: string; time: string; channel: string; status: string; arrived: boolean; confirmation_status?: string; delay_notified?: boolean }, now: Date, policy: BookingPolicy) {
+export function reconfirmationBadge(row: { date: string; time: string; channel: string; status: string; arrived: boolean; no_show?: boolean; confirmation_status?: string; delay_notified?: boolean }, now: Date, policy: BookingPolicy) {
   const clock = localClock(now, policy.timezone);
   if (row.channel !== 'online' || row.status !== 'confirmed' || row.arrived || row.date !== clock.date) return null;
+  if (row.no_show) return { urgent: true, label: 'Non arrivato · No-Show' };
   const booked = /^\d{2}:\d{2}$/.test(row.time) ? Number(row.time.slice(0, 2)) * 60 + Number(row.time.slice(3)) : Infinity;
   if (!row.delay_notified && clock.minutes - booked > policy.no_show_tolerance_minutes) return { urgent: true, label: `Ritardo oltre ${policy.no_show_tolerance_minutes} min` };
   if (row.confirmation_status === 'riconfermata') return { urgent: false, label: 'Riconfermata' };

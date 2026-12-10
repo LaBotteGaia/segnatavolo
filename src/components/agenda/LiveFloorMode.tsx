@@ -257,6 +257,7 @@ export function LiveFloorMode({ open, onOpenChange }: { open: boolean; onOpenCha
         onClick={(e) => e.stopPropagation()} onCheckedChange={(v) => void setArrived(r, v === true)} />
       <div className="min-w-0 flex-1 leading-tight">
         <p className="font-semibold">{r.name}</p>
+        {r.no_show && !r.arrived && <p className="text-xs font-bold text-destructive">Non arrivato · No-Show · tavolo disponibile{r.phone ? ` · ${r.phone}` : ""}</p>}
         <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
           <span className="rounded bg-secondary px-1.5 py-0.5 font-bold text-secondary-foreground">T. {r.table_ids.map(tableName).join("+") || "—"}</span>
           <span>👥 {r.people} pax</span>
@@ -276,7 +277,7 @@ export function LiveFloorMode({ open, onOpenChange }: { open: boolean; onOpenCha
         <Button size="sm" variant="secondary" onClick={() => { setSelected(null); setMoving(null); setWalkin({ people: WALKIN_DEFAULT_PEOPLE, name: "Passante" }); }}>
           <Zap /> Accomoda al Volo
         </Button>
-        {!landscape && <Button size="sm" variant={guests ? "default" : "secondary"} onClick={() => setGuests((g) => !g)}>{guests ? "Tavoli" : `Ospiti (${lists.incoming.length + lists.seated.length})`}</Button>}
+        {!landscape && <Button size="sm" variant={guests ? "default" : "secondary"} onClick={() => setGuests((g) => !g)}>{guests ? "Tavoli" : `Ospiti (${lists.incoming.length + lists.seated.length + lists.noShows.length})`}</Button>}
         <div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-wide">
           <span>🪑 Seduti <b className="text-base">{counters.seatedCovers}</b></span>
           <span className="text-free">Liberi <b className="text-base">{counters.freeTables}</b></span>
@@ -300,6 +301,10 @@ export function LiveFloorMode({ open, onOpenChange }: { open: boolean; onOpenCha
       <div className="flex min-h-0 flex-1">
         {(landscape || guests) && <aside className={cn("flex flex-col overflow-y-auto p-3", landscape ? "w-[340px] shrink-0 border-r border-desk-foreground/10" : "w-full")} aria-label="Gestione arrivi">
           <h3 className="font-display text-base">Ospiti Turno — {shiftName(shift)}</h3>
+          {lists.noShows.length > 0 && <>
+            <p className="mb-2 mt-1 text-xs font-semibold uppercase tracking-wide text-destructive">Non arrivati · No-Show ({lists.noShows.length})</p>
+            <div className="space-y-2">{lists.noShows.map(resCard)}</div>
+          </>}
           <p className="mb-2 mt-1 text-xs font-semibold uppercase tracking-wide text-warning">In Arrivo ({lists.incoming.length})</p>
           <div className="space-y-2">
             {lists.incoming.map(resCard)}

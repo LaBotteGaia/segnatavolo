@@ -60,12 +60,13 @@ export function liveCounters(tables: Pick<RTable, "id">[], rows: LiveRes[], nowM
   return { seatedCovers, freeTables, incomingTables };
 }
 
-/** Elenchi della colonna arrivi: in arrivo e arrivati/seduti, entrambi ordinati per orario; i no-show spariscono. */
-export function arrivalsLists(rows: LiveRes[]): { incoming: LiveRes[]; seated: LiveRes[] } {
+/** Elenchi arrivi ordinati per orario; i no-show restano consultabili senza occupare tavoli. */
+export function arrivalsLists(rows: LiveRes[]): { incoming: LiveRes[]; seated: LiveRes[]; noShows: LiveRes[] } {
   const ok = rows.filter((r) => !r.no_show);
   return {
     incoming: ok.filter((r) => !r.arrived).sort((a, b) => toMin(a.time) - toMin(b.time)),
     seated: ok.filter((r) => r.arrived).sort((a, b) => toMin(a.time) - toMin(b.time)),
+    noShows: rows.filter((r) => r.no_show && !r.arrived).sort((a, b) => toMin(a.time) - toMin(b.time)),
   };
 }
 

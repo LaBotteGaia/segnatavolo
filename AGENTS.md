@@ -10,7 +10,7 @@
 <!-- LOVABLE:END -->
 
 - Multi-restaurant: rows carry restaurant_id; RLS scopes to active restaurant_members; rooms/tables writable only by master. Invites use a token server function so staff cannot self-register. Pages in src/routes/_authenticated; hooks in src/lib/data.ts.
-- Customer reliability is derived from reservation attendance and service deadlines in Europe/Rome; only manual no-show is persisted, and normalized phone is the history key to avoid duplicate counters and name-based identity.
+- Customer reliability uses normalized phone and service deadlines; overdue online bookings persist no_show without deletion or clearing table references, so history stays visible while availability ignores no-shows.
 - Agenda layout: agenda-wide CSS variant (landscape ≥768px, desktop ≥1024px) drives toolbar and page visibility, for orientation consistency.
 
 - Shared service data uses one restaurant-scoped root Realtime subscriber with wildcard cache invalidation, so every date/view updates together, including DELETE and reconnect.

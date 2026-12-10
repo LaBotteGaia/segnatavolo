@@ -65,7 +65,7 @@ export function LitePage() {
   const { data: all = [], isLoading } = useReservations(clock.date);
   const { data: rooms = [] } = useRooms();
   const { data: tables = [] } = useTables();
-  const rows = useMemo(() => all.filter((r) => r.shift === shift && !r.no_show).sort((a, b) => a.time.localeCompare(b.time)), [all, shift]);
+  const rows = useMemo(() => all.filter((r) => r.shift === shift).sort((a, b) => a.time.localeCompare(b.time)), [all, shift]);
   const counters = shiftCounters(rows);
   const openRooms = useMemo(() => rooms.filter((r) => !isRoomClosedFor(r, clock.date, shift)), [rooms, clock.date, shift]);
   const gridTables = useMemo(() => { const open = new Set(openRooms.map((r) => r.id)); return tables.filter((t) => open.has(t.room_id)).sort(compareTables(openRooms)); }, [tables, openRooms]);
@@ -135,6 +135,7 @@ export function LitePage() {
             <div style={{ width: 70, fontWeight: "bold" }}>{r.time.slice(0, 5)}</div>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontWeight: "bold" }}>{r.name} · {r.people} pax</div>
+              {r.no_show && !r.arrived && <div style={{ color: "#a11", fontWeight: "bold" }}>Non arrivato · No-Show{r.phone ? " · " + r.phone : ""}</div>}
               <div style={{ fontSize: 15 }}>Tavolo {tableLabel(r.table_ids, tables, rooms) || "—"}{r.notes ? " · " + r.notes : ""}</div>
             </div>
             <button type="button" disabled={busy === r.id} style={{ ...S.arrive, ...(r.arrived ? S.on : {}) }} onClick={() => void toggle(r.id, !r.arrived)}>
@@ -144,6 +145,13 @@ export function LitePage() {
         ))
       ) : (
         <>
+          {rows.some((r) => r.no_show && !r.arrived) && <div style={{ border: "2px solid #a11", padding: 8, marginBottom: 10 }}>
+            <strong>Non arrivati · No-Show (tavoli disponibili)</strong>
+            {rows.filter((r) => r.no_show && !r.arrived).map((r) => <div key={r.id} style={S.row}>
+              <span style={{ flex: 1 }}>{r.time} · {r.name} · {r.people} pax · Tavolo {tableLabel(r.table_ids, tables, rooms) || "—"}{r.phone ? " · " + r.phone : ""}</span>
+              <button type="button" style={S.arrive} disabled={busy === r.id} onClick={() => void toggle(r.id, true)}>Segna arrivo</button>
+            </div>)}
+          </div>}
           <div style={{ marginBottom: 8, fontSize: 15 }}>Verde libero · Arancio in arrivo (1 ora prima) · Arancio tratteggiato ritardo fino a 15 min · Viola NON ARRIVATO 15-30 min · Rosso seduto{isNow ? " · Verde: accomoda passante · Arancio: segna arrivo · Rosso: libera" : ""}</div>
           {pick && (
             <div style={{ border: "3px solid #111", borderRadius: 6, padding: 8, marginBottom: 10, background: "#fff" }}>

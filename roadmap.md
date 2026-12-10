@@ -100,3 +100,9 @@
 - [x] Media cliente non vincolante solo su visite Live complete; test di media, campioni mancanti, no-show e mezzanotte.
 
 - [ ] Verifica sul terminale RCH fisico: non disponibile nel sandbox.
+
+## v0.8.61-alpha — No-Show visibili
+- [x] Mantenere i ritardi online come No-Show visibili, senza occupare tavoli; funzione aggiornata e verificata.
+- [x] Ripristinare Federica Papi nel solo ristorante La BotteGaia; riletta con customer_id e telefono corretti, No-Show e senza cancellazione.
+- [x] Lite e Rubrica verificate nel browser con account del richiedente; 413 test superati, compilazione OK.
+- [ ] Verifica visiva Agenda/Sala Live completa: la pagina Agenda resta vuota nella sessione automatizzata; regole condivise verificate nei test.
