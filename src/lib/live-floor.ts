@@ -48,6 +48,39 @@ export function liveTableState(tableId: string, rows: LiveRes[], nowMin: number,
   return incoming ? { kind: "incoming", res: incoming.res, at: incoming.at, lateMin: Math.max(0, nowMin - incoming.start), phase: latePhase(nowMin - incoming.start) } : { kind: "free" };
 }
 
+/** Seduta chiusa a mano dalla Sala Live (partenza registrata o tavolo liberato con il tocco). */
+export function liveFreed(r: LiveRes, nowMin: number): boolean {
+  if (r.live_departed_at) return true;
+  const s = toMin(r.time);
+  return r.buffer_min === 0 && typeof r.duration_min === "number" && r.duration_min >= 0 && !isNaN(s) && s + r.duration_min <= nowMin;
+}
+
+/**
+ * Stato per la Sala Live leggera: un tavolo arrivato resta occupato finché non viene liberato a mano,
+ * o fino a `releaseMin` (fine servizio + tolleranza), quando tutti i tavoli tornano liberi.
+ * `next` è la prossima prenotazione non arrivata sullo stesso tavolo, mostrata sotto l'occupante.
+ */
+export function liteTableState(tableId: string, rows: LiveRes[], nowMin: number, cfg: RotationCfg, releaseMin: number): { state: LiveTableState; next: LiveRes | null } {
+  if (nowMin >= releaseMin) return { state: { kind: "free" }, next: null };
+  let seated: LiveRes | null = null;
+  for (const r of rows) {
+    if (r.no_show || !r.arrived || !r.table_ids.includes(tableId) || liveFreed(r, nowMin)) continue;
+    if (isNaN(toMin(r.time))) continue;
+    if (!seated || toMin(r.time) > toMin(seated.time)) seated = r;
+  }
+  if (!seated) return { state: liveTableState(tableId, rows, nowMin, cfg), next: null };
+  const sStart = toMin(seated.time);
+  let next: LiveRes | null = null;
+  for (const r of rows) {
+    if (r.no_show || r.arrived || !r.table_ids.includes(tableId)) continue;
+    const t = toMin(r.time);
+    if (isNaN(t) || t < sStart) continue;
+    if (!next || t < toMin(next.time)) next = r;
+  }
+  const it = interval(seated, cfg);
+  return { state: { kind: "seated", res: seated, sinceMin: Math.max(0, nowMin - sStart), until: isNaN(it.free) || it.free >= 24 * 60 ? "fine serata" : fmt(it.free) }, next };
+}
+
 /** Contatori sintetici della barra superiore: coperti seduti, tavoli liberi, tavoli in arrivo. */
 export function liveCounters(tables: Pick<RTable, "id">[], rows: LiveRes[], nowMin: number, cfg: RotationCfg) {
   let seatedCovers = 0, freeTables = 0, incomingTables = 0;

@@ -315,6 +315,8 @@ export type RestaurantSettings = {
   /** Riorganizzazione intelligente della sala (pulsante a fondo turno) */
   reorganize: boolean;
   assignmentRules: AssignmentRules;
+  /** Sala Live lite: minuti dopo la fine del servizio in cui i tavoli occupati si liberano da soli */
+  liveReleaseMinutes: number;
 };
 
 export const DEFAULT_SETTINGS: RestaurantSettings = {
@@ -332,13 +334,14 @@ export const DEFAULT_SETTINGS: RestaurantSettings = {
   reserve: 4,
   reorganize: true,
   assignmentRules: DEFAULT_ASSIGNMENT_RULES,
+  liveReleaseMinutes: 150,
 };
 
 export function normalizeSettings(raw: unknown): RestaurantSettings {
   const r = (raw && typeof raw === "object" ? raw : {}) as Partial<RestaurantSettings>;
   const shifts = { ...DEFAULT_SETTINGS.shifts };
   for (const s of ALL_SHIFTS) if (r.shifts?.[s]) shifts[s] = { ...shifts[s], ...r.shifts[s] };
-  return { shifts, weekly: r.weekly ?? {}, holidays: Array.isArray(r.holidays) ? r.holidays : [], schedule_exceptions:exceptionsOf(r.schedule_exceptions), duration: typeof r.duration === "number" ? r.duration : 90, buffer: typeof r.buffer === "number" ? r.buffer : 15, privacy: typeof r.privacy === "boolean" ? r.privacy : true, printPhones: r.printPhones === true, reserve: typeof r.reserve === "number" && r.reserve >= 0 ? Math.floor(r.reserve) : 4, reorganize: r.reorganize !== false, assignmentRules: normalizeAssignmentRules(r.assignmentRules) };
+  return { shifts, weekly: r.weekly ?? {}, holidays: Array.isArray(r.holidays) ? r.holidays : [], schedule_exceptions:exceptionsOf(r.schedule_exceptions), duration: typeof r.duration === "number" ? r.duration : 90, buffer: typeof r.buffer === "number" ? r.buffer : 15, privacy: typeof r.privacy === "boolean" ? r.privacy : true, printPhones: r.printPhones === true, reserve: typeof r.reserve === "number" && r.reserve >= 0 ? Math.floor(r.reserve) : 4, reorganize: r.reorganize !== false, assignmentRules: normalizeAssignmentRules(r.assignmentRules), liveReleaseMinutes: typeof r.liveReleaseMinutes === "number" && r.liveReleaseMinutes >= 0 ? Math.min(600, Math.round(r.liveReleaseMinutes)) : 150 };
 }
 
 export const rangesOf = (st: RestaurantSettings): Ranges =>

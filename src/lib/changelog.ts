@@ -2,6 +2,7 @@
 export type Release = { version: string; date: string; items: string[] };
 
 export const CHANGELOG: Release[] = [
+  { version: 'v0.8.62-alpha', date: '10 dicembre 2026', items: ['Sala Live leggera: i tavoli restano occupati finché non vengono liberati a mano, con il prossimo arrivo nella metà inferiore del riquadro; liberazione automatica di tutti i tavoli dopo la fine del servizio (predefinito 2 ore e mezza, modificabile in Turni e orari).'] },
   { version: 'v0.8.61-alpha', date: '10 dicembre 2026', items: ['Ritardi online non comunicati: No-Show registrato senza cancellare la prenotazione, visibile in agenda, Sala Live e versione leggera; storico cliente conservato e tavoli disponibili per altri ospiti.'] },
   { version: 'v0.8.60-alpha', date: '10 dicembre 2026', items: ['Sala Live (completa e leggera): tavoli in arrivo da 60 minuti prima; ritardo tollerato evidenziato per 15 minuti, poi "Non arrivato" con telefono per altri 15 minuti.'] },
   { version: 'v0.8.59-alpha', date: '8 dicembre 2026', items: ['Sala Live completa: pressione prolungata per sposta/scambia; evidenziati i tavoli liberi della stessa zona Interno/Dehors, con scambio anche su tavoli assegnati.', 'Rubrica: permanenza media soltanto su arrivi e partenze registrati dalla Sala Live, completa o leggera; dato indicativo, nessuna modifica automatica alle prenotazioni.'] },

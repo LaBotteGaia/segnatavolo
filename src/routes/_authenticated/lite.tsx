@@ -9,7 +9,7 @@ import { useServiceClock } from "@/lib/extras";
 import { serviceClock } from "@/lib/no-show";
 import { isRoomClosedFor } from "@/lib/rotation";
 import { walkinClock, walkinValues } from "@/lib/service-actions";
-import { limitedStay, liveTableState, nextBookingOn, walkinFit } from "@/lib/live-floor";
+import { limitedStay, liteTableState, liveTableState, nextBookingOn, walkinFit } from "@/lib/live-floor";
 import { toMin } from "@/lib/rotation";
 import { supabase } from "@/integrations/supabase/client";
 import { recordLiveEvent } from "@/lib/live-events";
@@ -67,6 +67,8 @@ export function LitePage() {
   const { data: tables = [] } = useTables();
   const rows = useMemo(() => all.filter((r) => r.shift === shift).sort((a, b) => a.time.localeCompare(b.time)), [all, shift]);
   const counters = shiftCounters(rows);
+  const shiftEnd = toMin(settings.shifts?.[shift]?.to ?? "23:59");
+  const releaseMin = (isNaN(shiftEnd) ? 24 * 60 : shiftEnd) + (settings.liveReleaseMinutes ?? 150);
   const openRooms = useMemo(() => rooms.filter((r) => !isRoomClosedFor(r, clock.date, shift)), [rooms, clock.date, shift]);
   const gridTables = useMemo(() => { const open = new Set(openRooms.map((r) => r.id)); return tables.filter((t) => open.has(t.room_id)).sort(compareTables(openRooms)); }, [tables, openRooms]);
 
@@ -152,7 +154,7 @@ export function LitePage() {
               <button type="button" style={S.arrive} disabled={busy === r.id} onClick={() => void toggle(r.id, true)}>Segna arrivo</button>
             </div>)}
           </div>}
-          <div style={{ marginBottom: 8, fontSize: 15 }}>Verde libero · Arancio in arrivo (1 ora prima) · Arancio tratteggiato ritardo fino a 15 min · Viola NON ARRIVATO 15-30 min · Rosso seduto{isNow ? " · Verde: accomoda passante · Arancio: segna arrivo · Rosso: libera" : ""}</div>
+          <div style={{ marginBottom: 8, fontSize: 15 }}>Verde libero · Arancio in arrivo (1 ora prima) · Arancio tratteggiato ritardo fino a 15 min · Viola NON ARRIVATO 15-30 min · Rosso occupato finché non lo liberi{isNow ? " · Verde: accomoda passante · Arancio: segna arrivo · Rosso: libera" : ""}</div>
           {pick && (
             <div style={{ border: "3px solid #111", borderRadius: 6, padding: 8, marginBottom: 10, background: "#fff" }}>
               <strong>Passante al tavolo {tables.find((x) => x.id === pick)?.name}: persone</strong>
@@ -165,14 +167,16 @@ export function LitePage() {
           )}
           <div style={S.grid}>
             {gridTables.map((t) => {
-              const st = liveTableState(t.id, rows, isNow ? clock.minutes : 0, settings);
+              const lt = isNow ? liteTableState(t.id, rows, clock.minutes, settings, releaseMin) : { state: liveTableState(t.id, rows, 0, settings), next: null };
+              const st = lt.state;
               const can = isNow && busy !== "tap";
               const onTap = () => { if (st.kind === "free") { setPick(t.id); setPeople(Math.min(Math.max(t.coperti_comodi ?? t.seats, 1), 8)); } else void tapTable(st); };
               return (
                 <div key={t.id} role={can ? "button" : undefined} onClick={can ? onTap : undefined} style={{ ...TILE[st.kind === "incoming" && st.phase !== "soon" ? st.phase : st.kind], outline: pick === t.id ? "4px solid #111" : undefined, width: 120, minHeight: 82, margin: "0 8px 8px 0", padding: 6, borderRadius: 6, boxSizing: "border-box" }}>
                   <div style={{ fontWeight: "bold", fontSize: 20 }}>{t.name} <span style={{ fontSize: 14, fontWeight: "normal" }}>({t.seats})</span></div>
-                  <div style={{ fontSize: 14 }}>{st.kind === "free" ? "Libero" : st.kind === "seated" ? st.res.name + " fino " + st.until : st.res.name + " " + st.at.slice(0, 5)}</div>
+                  <div style={{ fontSize: 14 }}>{st.kind === "free" ? "Libero" : st.kind === "seated" ? st.res.name + " · " + st.res.people + " pax" : st.res.name + " " + st.at.slice(0, 5)}</div>
                   {st.kind === "incoming" && st.phase !== "soon" && <div style={{ fontSize: 14, fontWeight: "bold", color: st.phase === "overdue" ? "#5b21b6" : "#9a3412" }}>{st.phase === "overdue" ? "NON ARRIVATO" : "Ritardo"} {st.lateMin} min{st.phase === "overdue" && st.res.phone ? " · " + st.res.phone : ""}</div>}
+                  {lt.next && <div style={{ borderTop: "2px dashed #a11", marginTop: 4, paddingTop: 3, fontSize: 14, background: "#ffe9b8" }}>Prossimo: {lt.next.time.slice(0, 5)} {lt.next.name}</div>}
                 </div>
               );
             })}

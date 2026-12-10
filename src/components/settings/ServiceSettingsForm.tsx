@@ -81,6 +81,14 @@ export function ServiceSettingsForm({ id, settings, walkinBuffer = 5, showWeathe
       </section>
 
       <section className="space-y-2">
+        <h3 className="font-display text-lg">Liberazione automatica tavoli (Sala Live leggera)</h3>
+        <label className="flex flex-wrap items-center gap-2 text-sm">Minuti dopo la fine del servizio
+          <NumberInput min={0} max={600} className="w-24" value={st.liveReleaseMinutes} onCommit={(n) => setSt((o) => ({ ...o, liveReleaseMinutes: Math.min(600, Math.max(0, Math.round(n))) }))} aria-label="Minuti dopo la fine del servizio" />
+        </label>
+        <p className="text-xs text-muted-foreground">Nella versione leggera i tavoli restano occupati finché non vengono liberati a mano; trascorso questo tempo dalla fine del turno si liberano tutti da soli (predefinito 150 minuti = 2 ore e mezza). Le prenotazioni non vengono modificate.</p>
+      </section>
+
+      <section className="space-y-2">
         <h3 className="font-display text-lg">Rotazione tavoli</h3>
         <div className="grid grid-cols-2 gap-3">
           <label className="text-sm">Durata standard seduta
