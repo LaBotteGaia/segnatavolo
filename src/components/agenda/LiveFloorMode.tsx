@@ -322,7 +322,7 @@ export function LiveFloorMode({ open, onOpenChange }: { open: boolean; onOpenCha
                 return (
                   <LiveTableButton key={t.id} id={`live-t-${t.id}`} type="button" disabled={busy} onClick={() => onTableTap(t)} onHold={() => { if (!busy && !moving && !seating && st.kind !== "free") setSelected({ res: st.res, tableId: t.id }); }} aria-label={`Tavolo ${t.name}`}
                     className={cn("flex min-h-28 flex-col items-center justify-center gap-0.5 rounded-md border-2 p-2 select-none text-center leading-tight transition-colors",
-                      st.kind === "seated" ? "border-busy bg-busy text-busy-foreground" : st.kind === "incoming" ? "border-warning bg-warning/25 text-desk-foreground" : "border-free bg-free/15 text-desk-foreground",
+                      st.kind === "seated" ? "border-busy bg-busy text-busy-foreground" : st.kind === "incoming" ? (st.phase === "overdue" ? "border-dashed border-4 border-violet-600 bg-violet-100 text-violet-950" : st.phase === "late" ? "border-dashed border-orange-600 bg-orange-200 text-orange-950" : "border-warning bg-warning/25 text-desk-foreground") : "border-free bg-free/15 text-desk-foreground",
                       flashing && "live-flash", focus === t.id && "ring-4 ring-free", recommendedId === t.id && "ring-4 ring-recommendation")}>
                     <span className="text-2xl font-bold">T.{t.name}</span>
                     <span className="text-[10px] uppercase tracking-wide opacity-80">{roomName(t.room_id)}</span>
@@ -337,6 +337,8 @@ export function LiveFloorMode({ open, onOpenChange }: { open: boolean; onOpenCha
                       <>
                         <span className="max-w-full break-words text-xs font-semibold">{st.res.name}</span>
                         <span className="text-[10px]">Arriva {st.at}</span>
+                        {st.phase !== "soon" && <span className="text-[11px] font-bold uppercase">{st.phase === "overdue" ? "Non arrivato" : "Ritardo"} {st.lateMin} min</span>}
+                        {st.phase === "overdue" && st.res.phone && <a href={`tel:${st.res.phone}`} onClick={(e) => e.stopPropagation()} className="text-[11px] font-semibold underline">{st.res.phone}</a>}
                         <Countdown time={st.at} now={clock.minutes} />
                       </>
                     ) : (

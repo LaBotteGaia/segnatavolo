@@ -43,6 +43,8 @@ const TILE = {
   free: { background: "#d9f2dd", border: "3px solid #1b7a2e" },
   incoming: { background: "#ffe9b8", border: "3px solid #b26a00" },
   seated: { background: "#f8d0d0", border: "3px solid #a11" },
+  late: { background: "#ffc58a", border: "3px dashed #c2410c" },
+  overdue: { background: "#fff", border: "4px dashed #7c3aed" },
 } satisfies Record<string, CSSProperties>;
 
 export function LitePage() {
@@ -142,7 +144,7 @@ export function LitePage() {
         ))
       ) : (
         <>
-          <div style={{ marginBottom: 8, fontSize: 15 }}>Verde libero · Arancio in arrivo · Rosso seduto{isNow ? " · Verde: accomoda passante · Arancio: segna arrivo · Rosso: libera" : ""}</div>
+          <div style={{ marginBottom: 8, fontSize: 15 }}>Verde libero · Arancio in arrivo (1 ora prima) · Arancio tratteggiato ritardo fino a 15 min · Viola NON ARRIVATO 15-30 min · Rosso seduto{isNow ? " · Verde: accomoda passante · Arancio: segna arrivo · Rosso: libera" : ""}</div>
           {pick && (
             <div style={{ border: "3px solid #111", borderRadius: 6, padding: 8, marginBottom: 10, background: "#fff" }}>
               <strong>Passante al tavolo {tables.find((x) => x.id === pick)?.name}: persone</strong>
@@ -159,9 +161,10 @@ export function LitePage() {
               const can = isNow && busy !== "tap";
               const onTap = () => { if (st.kind === "free") { setPick(t.id); setPeople(Math.min(Math.max(t.coperti_comodi ?? t.seats, 1), 8)); } else void tapTable(st); };
               return (
-                <div key={t.id} role={can ? "button" : undefined} onClick={can ? onTap : undefined} style={{ ...TILE[st.kind], outline: pick === t.id ? "4px solid #111" : undefined, width: 120, minHeight: 82, margin: "0 8px 8px 0", padding: 6, borderRadius: 6, boxSizing: "border-box" }}>
+                <div key={t.id} role={can ? "button" : undefined} onClick={can ? onTap : undefined} style={{ ...TILE[st.kind === "incoming" && st.phase !== "soon" ? st.phase : st.kind], outline: pick === t.id ? "4px solid #111" : undefined, width: 120, minHeight: 82, margin: "0 8px 8px 0", padding: 6, borderRadius: 6, boxSizing: "border-box" }}>
                   <div style={{ fontWeight: "bold", fontSize: 20 }}>{t.name} <span style={{ fontSize: 14, fontWeight: "normal" }}>({t.seats})</span></div>
                   <div style={{ fontSize: 14 }}>{st.kind === "free" ? "Libero" : st.kind === "seated" ? st.res.name + " fino " + st.until : st.res.name + " " + st.at.slice(0, 5)}</div>
+                  {st.kind === "incoming" && st.phase !== "soon" && <div style={{ fontSize: 14, fontWeight: "bold", color: st.phase === "overdue" ? "#5b21b6" : "#9a3412" }}>{st.phase === "overdue" ? "NON ARRIVATO" : "Ritardo"} {st.lateMin} min{st.phase === "overdue" && st.res.phone ? " · " + st.res.phone : ""}</div>}
                 </div>
               );
             })}

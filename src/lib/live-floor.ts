@@ -3,9 +3,17 @@ import { fmt, interval, toMin, type RotationCfg } from "./rotation";
 import type { Reservation, RTable } from "./data";
 
 /** Una prenotazione è "in arrivo" se inizia entro questa finestra (minuti). */
-export const SOON_MINUTES = 30;
+export const SOON_MINUTES = 60;
 /** Tolleranza per chi è in ritardo di pochi minuti e non è ancora segnato arrivato. */
 export const LATE_GRACE_MINUTES = 15;
+/** Dopo la tolleranza: ritardo non comunicato, ancora visibile per poter contattare il cliente. */
+export const LATE_UNANNOUNCED_MINUTES = 15;
+
+/** Fase dell'attesa: in arrivo, ritardo tollerato (0-15 min), ritardo non comunicato (15-30 min). */
+export type LatePhase = "soon" | "late" | "overdue";
+export function latePhase(lateMin: number): LatePhase {
+  return lateMin <= 0 ? "soon" : lateMin <= LATE_GRACE_MINUTES ? "late" : "overdue";
+}
 
 export type LiveRes = Pick<Reservation, "id" | "name" | "people" | "time" | "table_ids" | "arrived" | "notes"> & {
   live_arrived_at?: string | null;
@@ -14,12 +22,13 @@ export type LiveRes = Pick<Reservation, "id" | "name" | "people" | "time" | "tab
   duration_min?: number | null;
   buffer_min?: number | null;
   no_show?: boolean;
+  phone?: string | null;
 };
 
 export type LiveTableState =
   | { kind: "free" }
   | { kind: "seated"; res: LiveRes; sinceMin: number; until: string }
-  | { kind: "incoming"; res: LiveRes; at: string };
+  | { kind: "incoming"; res: LiveRes; at: string; lateMin: number; phase: LatePhase };
 
 /** Stato live di un tavolo all'orario `nowMin` (minuti da mezzanotte): seduto > in arrivo > libero. */
 export function liveTableState(tableId: string, rows: LiveRes[], nowMin: number, cfg: RotationCfg, soon: number = SOON_MINUTES): LiveTableState {
@@ -32,11 +41,11 @@ export function liveTableState(tableId: string, rows: LiveRes[], nowMin: number,
     if (r.arrived && nowMin >= it.start - soon && nowMin < it.free && it.free > it.start) {
       return { kind: "seated", res: r, sinceMin: Math.max(0, nowMin - it.start), until: it.free >= 24 * 60 ? "fine serata" : fmt(it.free) };
     }
-    if (!r.arrived && it.start >= nowMin - LATE_GRACE_MINUTES && it.start <= nowMin + soon) {
+    if (!r.arrived && it.start >= nowMin - LATE_GRACE_MINUTES - LATE_UNANNOUNCED_MINUTES && it.start <= nowMin + soon) {
       if (!incoming || it.start < incoming.start) incoming = { res: r, at: r.time, start: it.start };
     }
   }
-  return incoming ? { kind: "incoming", res: incoming.res, at: incoming.at } : { kind: "free" };
+  return incoming ? { kind: "incoming", res: incoming.res, at: incoming.at, lateMin: Math.max(0, nowMin - incoming.start), phase: latePhase(nowMin - incoming.start) } : { kind: "free" };
 }
 
 /** Contatori sintetici della barra superiore: coperti seduti, tavoli liberi, tavoli in arrivo. */

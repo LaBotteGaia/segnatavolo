@@ -23,7 +23,7 @@ describe("stato live dei tavoli", () => {
   });
   it("in ritardo di pochi minuti resta in arrivo, oltre la tolleranza torna libero", () => {
     expect(liveTableState("t1", [res("a", "20:00", "t1", false)], 20 * 60 + 10, cfg).kind).toBe("incoming");
-    expect(liveTableState("t1", [res("a", "20:00", "t1", false)], 20 * 60 + 20, cfg).kind).toBe("free");
+    expect(liveTableState("t1", [res("a", "20:00", "t1", false)], 20 * 60 + 31, cfg).kind).toBe("free");
   });
   it("il seduto prevale sull'in arrivo sullo stesso tavolo", () => {
     const rows = [res("a", "19:30", "t1", true), res("b", "20:10", "t1", false)];
@@ -112,5 +112,21 @@ describe("tocchi rapidi Sala Live", () => {
     const { freePatch } = await import("@/lib/live-floor");
     const r = res("a", "20:00", "t1", true) as LiveRes;
     expect(liveTableState("t1", [{ ...r, ...freePatch(r, 20 * 60 + 40) }], 20 * 60 + 40, cfg).kind).toBe("free");
+  });
+});
+
+describe("finestre di arrivo e ritardo", () => {
+  const cfg = { duration: 90, buffer: 15 } as never;
+  const r = (time: string) => [{ id: "r", name: "Rossi", people: 2, time, table_ids: ["t"], arrived: false, notes: null }] as never;
+  it("in arrivo da 60 minuti prima", () => {
+    expect(liveTableState("t", r("13:00"), 12 * 60, cfg).kind).toBe("incoming");
+    expect(liveTableState("t", r("13:00"), 11 * 60 + 59, cfg).kind).toBe("free");
+  });
+  it("ritardo tollerato fino a 15 minuti, poi non comunicato fino a 30, poi libero", () => {
+    const at = (m: number) => liveTableState("t", r("13:00"), 13 * 60 + m, cfg);
+    expect(at(10)).toMatchObject({ kind: "incoming", phase: "late", lateMin: 10 });
+    expect(at(20)).toMatchObject({ kind: "incoming", phase: "overdue", lateMin: 20 });
+    expect(at(30)).toMatchObject({ phase: "overdue" });
+    expect(at(31).kind).toBe("free");
   });
 });
