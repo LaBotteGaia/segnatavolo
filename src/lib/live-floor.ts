@@ -55,6 +55,18 @@ export function liveFreed(r: LiveRes, nowMin: number): boolean {
   return r.buffer_min === 0 && typeof r.duration_min === "number" && r.duration_min >= 0 && !isNaN(s) && s + r.duration_min <= nowMin;
 }
 
+/** Prossimo cliente atteso sul tavolo, senza limite di anticipo e senza includere seduti o no-show. */
+export function nextArrivalOn(tableId: string, rows: LiveRes[], fromMin: number): LiveRes | null {
+  let next: LiveRes | null = null;
+  for (const r of rows) {
+    if (r.no_show || r.arrived || !r.table_ids.includes(tableId)) continue;
+    const start = toMin(r.time);
+    if (!Number.isFinite(start) || start < fromMin) continue;
+    if (!next || start < toMin(next.time)) next = r;
+  }
+  return next;
+}
+
 /**
  * Stato per la Sala Live leggera: un tavolo arrivato resta occupato finché non viene liberato a mano,
  * o fino a `releaseMin` (fine servizio + tolleranza), quando tutti i tavoli tornano liberi.
@@ -68,15 +80,12 @@ export function liteTableState(tableId: string, rows: LiveRes[], nowMin: number,
     if (isNaN(toMin(r.time))) continue;
     if (!seated || toMin(r.time) > toMin(seated.time)) seated = r;
   }
-  if (!seated) return { state: liveTableState(tableId, rows, nowMin, cfg), next: null };
-  const sStart = toMin(seated.time);
-  let next: LiveRes | null = null;
-  for (const r of rows) {
-    if (r.no_show || r.arrived || !r.table_ids.includes(tableId)) continue;
-    const t = toMin(r.time);
-    if (isNaN(t) || t < sStart) continue;
-    if (!next || t < toMin(next.time)) next = r;
+  if (!seated) {
+    const state = liveTableState(tableId, rows, nowMin, cfg);
+    return { state, next: state.kind === "free" ? nextArrivalOn(tableId, rows, nowMin) : null };
   }
+  const sStart = toMin(seated.time);
+  const next = nextArrivalOn(tableId, rows, sStart);
   const it = interval(seated, cfg);
   return { state: { kind: "seated", res: seated, sinceMin: Math.max(0, nowMin - sStart), until: isNaN(it.free) || it.free >= 24 * 60 ? "fine serata" : fmt(it.free) }, next };
 }

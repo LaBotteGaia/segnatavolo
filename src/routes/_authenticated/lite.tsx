@@ -9,7 +9,7 @@ import { useServiceClock } from "@/lib/extras";
 import { serviceClock } from "@/lib/no-show";
 import { isRoomClosedFor } from "@/lib/rotation";
 import { walkinClock, walkinValues } from "@/lib/service-actions";
-import { limitedStay, liteTableState, liveTableState, nextBookingOn, walkinFit } from "@/lib/live-floor";
+import { limitedStay, liteTableState, liveTableState, nextArrivalOn, nextBookingOn, walkinFit } from "@/lib/live-floor";
 import { toMin } from "@/lib/rotation";
 import { supabase } from "@/integrations/supabase/client";
 import { recordLiveEvent } from "@/lib/live-events";
@@ -167,7 +167,7 @@ export function LitePage() {
           )}
           <div style={S.grid}>
             {gridTables.map((t) => {
-              const lt = isNow ? liteTableState(t.id, rows, clock.minutes, settings, releaseMin) : { state: liveTableState(t.id, rows, 0, settings), next: null };
+              const lt = isNow ? liteTableState(t.id, rows, clock.minutes, settings, releaseMin) : { state: liveTableState(t.id, rows, 0, settings), next: nextArrivalOn(t.id, rows, 0) };
               const st = lt.state;
               const can = isNow && busy !== "tap";
               const onTap = () => { if (st.kind === "free") { setPick(t.id); setPeople(Math.min(Math.max(t.coperti_comodi ?? t.seats, 1), 8)); } else void tapTable(st); };
@@ -176,7 +176,7 @@ export function LitePage() {
                   <div style={{ fontWeight: "bold", fontSize: 20 }}>{t.name} <span style={{ fontSize: 14, fontWeight: "normal" }}>({t.seats})</span></div>
                   <div style={{ fontSize: 14 }}>{st.kind === "free" ? "Libero" : st.kind === "seated" ? st.res.name + " · " + st.res.people + " pax" : st.res.name + " " + st.at.slice(0, 5)}</div>
                   {st.kind === "incoming" && st.phase !== "soon" && <div style={{ fontSize: 14, fontWeight: "bold", color: st.phase === "overdue" ? "#5b21b6" : "#9a3412" }}>{st.phase === "overdue" ? "NON ARRIVATO" : "Ritardo"} {st.lateMin} min{st.phase === "overdue" && st.res.phone ? " · " + st.res.phone : ""}</div>}
-                  {lt.next && <div style={{ borderTop: "2px dashed #a11", marginTop: 4, paddingTop: 3, fontSize: 14, background: "#ffe9b8" }}>Prossimo: {lt.next.time.slice(0, 5)} {lt.next.name}</div>}
+                  {lt.next && st.kind !== "incoming" && <div style={{ borderTop: "2px dashed #a11", marginTop: 4, paddingTop: 3, fontSize: 14, background: "#ffe9b8" }}>Prossimo: {lt.next.time.slice(0, 5)} {lt.next.name}</div>}
                 </div>
               );
             })}

@@ -18,7 +18,7 @@ import { serviceClock } from "@/lib/no-show";
 import { isRoomClosedFor } from "@/lib/rotation";
 import { walkinClock, walkinValues, WALKIN_DEFAULT_PEOPLE } from "@/lib/service-actions";
 import { refreshService } from "@/lib/recycle-bin";
-import { arrivalCountdown, arrivalsLists, hoursMinutes, limitedStay, liveCounters, liveTableState, maxStayBadge, walkinFit, nextBookingOn, seatedSinceLabel, type LiveRes, type LiveTableState } from "@/lib/live-floor";
+import { arrivalCountdown, arrivalsLists, hoursMinutes, limitedStay, liveCounters, liveTableState, maxStayBadge, walkinFit, nextArrivalOn, nextBookingOn, seatedSinceLabel, type LiveRes, type LiveTableState } from "@/lib/live-floor";
 import { calculateBestTableAssignment } from '@/lib/allocation';
 import { tableState } from '@/lib/rotation';
 import { supabase } from "@/integrations/supabase/client";
@@ -349,7 +349,7 @@ export function LiveFloorMode({ open, onOpenChange }: { open: boolean; onOpenCha
                     ) : (
                       <>
                         <span className="text-[10px] font-semibold text-free">Libero</span>
-                        {(() => { const nx = nextBookingOn([t.id], rows, clock.minutes); return nx ? <><span className="max-w-full break-words text-[10px]">Prossimo: {nx.name} {nx.time}</span><Countdown time={nx.time} now={clock.minutes} /></> : null; })()}
+                        {(() => { const nx = nextArrivalOn(t.id, rows, clock.minutes); return nx ? <><span className="max-w-full break-words text-xs font-semibold">Prossimo: {nx.time.slice(0, 5)} {nx.name}</span><Countdown time={nx.time} now={clock.minutes} /></> : null; })()}
                       </>
                     )}
                   </LiveTableButton>

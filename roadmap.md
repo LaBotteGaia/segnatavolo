@@ -106,3 +106,8 @@
 - [x] Ripristinare Federica Papi nel solo ristorante La BotteGaia; riletta con customer_id e telefono corretti, No-Show e senza cancellazione.
 - [x] Lite e Rubrica verificate nel browser con account del richiedente; 413 test superati, compilazione OK.
 - [ ] Verifica visiva Agenda/Sala Live completa: la pagina Agenda resta vuota nella sessione automatizzata; regole condivise verificate nei test.
+
+## v0.8.63-alpha — Prossimo arrivo nelle caselle
+- [x] Mostrare sempre il prossimo orario sui tavoli liberi, in Sala Live completa e lite, mantenendo occupazione e azioni attuali.
+- [x] Selezione del prossimo cliente verificata: 422 test superati e visualizzazione lite controllata sui tavoli reali senza modifiche ai dati.
+- [ ] Verifica visiva Sala Live completa: /agenda resta vuota nella sessione automatizzata, impedendo di aprire la Sala Live; selezione condivisa coperta dai test.
