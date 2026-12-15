@@ -7,6 +7,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { acceptInvite } from "@/lib/invites.functions";
 import { roleLabel } from "@/lib/membership";
+import { PasswordStrengthMeter } from "@/components/PasswordStrengthMeter";
+import { PASSWORD_MIN_LENGTH } from "@/lib/password-strength";
 
 export const Route = createFileRoute("/invito/$token")({
   ssr: false,
@@ -38,6 +40,7 @@ function InvitePage() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (pw.length < PASSWORD_MIN_LENGTH) { toast.error(`La password deve contenere almeno ${PASSWORD_MIN_LENGTH} caratteri.`); return; }
     setBusy(true);
     const res = await acceptInvite({ data: { token, password: pw } });
     if (!res.ok) {
@@ -71,7 +74,8 @@ function InvitePage() {
             </div>
             <div>
               <Label htmlFor="pw">Scegli una password</Label>
-              <Input id="pw" type="password" required minLength={6} value={pw} onChange={(e) => setPw(e.target.value)} />
+              <Input id="pw" type="password" autoComplete="new-password" required minLength={PASSWORD_MIN_LENGTH} maxLength={72} aria-describedby="pw-rule" value={pw} onChange={(e) => setPw(e.target.value)} />
+              <PasswordStrengthMeter id="pw-rule" password={pw} avoid={[inv.name, inv.email.split("@")[0] ?? ""]} />
             </div>
             <Button type="submit" className="w-full" disabled={busy}>Completa registrazione</Button>
           </form>

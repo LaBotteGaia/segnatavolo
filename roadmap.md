@@ -117,3 +117,6 @@
 - [x] Mostrare sempre il prossimo orario sui tavoli liberi, in Sala Live completa e lite, mantenendo occupazione e azioni attuali.
 - [x] Selezione del prossimo cliente verificata: 422 test superati e visualizzazione lite controllata sui tavoli reali senza modifiche ai dati.
 - [ ] Verifica visiva Sala Live completa: /agenda resta vuota nella sessione automatizzata, impedendo di aprire la Sala Live; selezione condivisa coperta dai test.
+
+## v0.8.65-alpha — Password dell'invito
+- [x] Regola password e barra di robustezza nel modulo di invito; motivo reale dell’errore di registrazione. Verificato nel browser con un invito di prova poi rimosso.

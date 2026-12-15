@@ -1,9 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { PASSWORD_MIN_LENGTH, accountCreationError } from "./password-strength";
 
 // Public by design: the secret invite token is the credential.
 export const acceptInvite = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ token: z.string().min(10).max(100), password: z.string().min(6).max(72) }).parse(d))
+  .inputValidator((d) => z.object({ token: z.string().min(10).max(100), password: z.string().min(PASSWORD_MIN_LENGTH).max(72) }).parse(d))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: inv } = await supabaseAdmin
@@ -21,7 +22,10 @@ export const acceptInvite = createServerFn({ method: "POST" })
       user_metadata: { name: inv.name },
     });
     if (error || !created.user) {
-      return { ok: false as const, error: "Esiste già un account con questa email. Chiedi al Master un invito con un'altra email." };
+      // Il motivo reale (password debole, email già registrata, altro) arriva dal codice dell'errore.
+      const reasons = (error as { reasons?: unknown } | null)?.reasons;
+      console.error("[acceptInvite] createUser failed", error?.code, error?.status);
+      return { ok: false as const, error: accountCreationError(error?.code, Array.isArray(reasons) ? reasons.map(String) : []) };
     }
     const { error: mErr } = await supabaseAdmin.from("restaurant_members").insert({
       restaurant_id: inv.restaurant_id,

@@ -38,7 +38,7 @@
 - Weather uses a tenant-keyed frontend Open-Meteo cache; date-specific closures are date|shift entries in rooms.closed_shifts. Shared rotation predicates and booking SQL honor them; weather relocation reuses reorganizeService and commits through an authorized, locking, snapshot-checked atomic RPC.
 - Suggestions learn from a 30-day window (table-habits.ts); habits only reorder safe candidates after Master rules.
 
-- Live floor (live-floor.ts): states from arrived flags and rotation intervals; seat_walkin_freed/limited RPCs; walkinFit is the single walk-in capacity rule (bigger ok, over comfort confirm, over max blocked), mirrored in SQL.
 - Exports escape HTML; service-sheet.ts orders print.
 - Legacy browsers: ES5 legacy-boot.ts first in __root head (polyfills, ?debug=1 overlay), build target chrome69; plugin-legacy unusable (no index.html). /lite uses inline styles only (Chrome 69 ignores @layer).
 
+- Passwords: rules in password-strength.ts (forms + server); account-creation errors map from the auth error code, never a fixed message.
