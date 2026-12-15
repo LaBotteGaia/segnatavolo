@@ -4,7 +4,7 @@ import { VoiceDictation } from "@/components/agenda/VoiceDictation";
 import { AgendaPhotoImport } from "@/components/agenda/AgendaPhotoImport";
 import type { VoiceBooking } from "@/lib/voice-ai";
 import { rangesOf, timeSlots } from "@/lib/data";
-import { UNDO_DURATION } from "@/lib/service-actions";
+import { UNDO_DURATION, canReorganizeService } from "@/lib/service-actions";
 import { refreshService, restoreReservation } from "@/lib/recycle-bin";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState, type TouchEvent } from "react";
@@ -341,8 +341,9 @@ function AgendaPage() {
           </div>
           </div>
         </header>
-        <div className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-2">
+        <div className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-2 agenda-wide:sticky agenda-wide:top-0 agenda-wide:z-10 agenda-wide:bg-paper agenda-wide:py-2">
           <label className="flex items-center gap-2 text-sm font-semibold"><Switch checked={onlyPending} onCheckedChange={setOnlyPending} /> Mostra solo da arrivare</label>
+          {canReorganizeService(settings.reorganize, closed, all.length) && <div className="w-full"><ReorganizeButton date={date} shift={shift} rows={all} /></div>}
         </div>
         <div className="shrink-0"><ServiceNotes date={date} shift={shift} /></div>
         <div className={cn(ROW_GRID, "shrink-0 pb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground")}>
@@ -370,7 +371,6 @@ function AgendaPage() {
         ))}
         {rows.length === 0 && <p className="ruled-row py-4 font-hand text-lg text-muted-foreground">{all.length ? "Tutti arrivati" : "Nessuna prenotazione"}</p>}
         </div>
-        {settings.reorganize && !closed && <div className="shrink-0 pt-1"><ReorganizeButton date={date} shift={shift} rows={all} /></div>}
       </section>
     );
   };

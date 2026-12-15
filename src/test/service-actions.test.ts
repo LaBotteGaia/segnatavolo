@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS } from "@/lib/data";
 import { interval, tableState } from "@/lib/rotation";
-import { UNDO_DURATION, WALKIN_DEFAULT_PEOPLE, walkinClock, walkinValues } from "@/lib/service-actions";
+import { UNDO_DURATION, WALKIN_DEFAULT_PEOPLE, canReorganizeService, walkinClock, walkinValues } from "@/lib/service-actions";
 
 describe("servizio rapido", () => {
+  it("consente la riorganizzazione per eventi privati a turno chiuso con prenotazioni", () => expect(canReorganizeService(true, true, 1)).toBe(true));
+  it("non mostra la riorganizzazione a turno chiuso senza prenotazioni", () => expect(canReorganizeService(true, true, 0)).toBe(false));
+  it("mantiene il comando a turno aperto", () => expect(canReorganizeService(true, false, 0)).toBe(true));
+  it("rispetta la disattivazione del ristorante anche negli eventi privati", () => expect(canReorganizeService(false, true, 1)).toBe(false));
   it("concede 8 secondi per annullare", () => expect(UNDO_DURATION).toBe(8000));
   it("parte con 2 coperti", () => expect(WALKIN_DEFAULT_PEOPLE).toBe(2));
   it("arrotonda l’ora corrente ai 5 minuti più vicini in Italia", () => {

@@ -12,7 +12,7 @@ import { reorganizeService, type ReorgResult } from "@/lib/reorganize";
 import { wallsOf } from "@/lib/data";
 import { useActiveCustomRules } from '@/lib/data';
 
-/** Pulsante a fondo colonna: calcola la disposizione ottimale del turno e la applica dopo conferma. */
+/** Service toolbar action: previews the optimal layout and applies only after confirmation. */
 export function ReorganizeButton({ date, shift, rows }: { date: string; shift: Shift; rows: Reservation[] }) {
   const { data: rooms = [] } = useRooms();
   const { data: tables = [] } = useTables();

@@ -4,6 +4,10 @@ import { fmt } from "./rotation";
 
 export const UNDO_DURATION = 8_000;
 export const WALKIN_DEFAULT_PEOPLE = 2;
+/** Private events remain manageable on closed services; respect the venue switch. */
+export function canReorganizeService(enabled: boolean, closed: boolean, reservationCount: number) {
+  return enabled && (!closed || reservationCount > 0);
+}
 export function walkinClock(now: Date, settings: RestaurantSettings) {
   const clock = serviceClock(now);
   const rounded = Math.round(clock.minutes / 5) * 5;

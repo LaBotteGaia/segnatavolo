@@ -107,6 +107,12 @@
 - [x] Lite e Rubrica verificate nel browser con account del richiedente; 413 test superati, compilazione OK.
 - [ ] Verifica visiva Agenda/Sala Live completa: la pagina Agenda resta vuota nella sessione automatizzata; regole condivise verificate nei test.
 
+## v0.8.64-alpha — Riorganizzazione eventi privati
+- [x] Consentire il comando a turno chiuso con prenotazioni, rispettando l’impostazione del ristorante.
+- [x] Spostare il comando sopra l’elenco, fissato durante lo scorrimento su schermi grandi.
+- [x] 426 test superati, inclusi quattro casi di disponibilità del comando; compilazione OK.
+- [ ] Verifica visiva autenticata: /agenda mostra soltanto l’area notifiche nella sessione automatizzata, quindi posizione e anteprima non verificabili qui; nessuna prenotazione reale modificata.
+
 ## v0.8.63-alpha — Prossimo arrivo nelle caselle
 - [x] Mostrare sempre il prossimo orario sui tavoli liberi, in Sala Live completa e lite, mantenendo occupazione e azioni attuali.
 - [x] Selezione del prossimo cliente verificata: 422 test superati e visualizzazione lite controllata sui tavoli reali senza modifiche ai dati.
