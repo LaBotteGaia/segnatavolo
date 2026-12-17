@@ -120,3 +120,6 @@
 
 ## v0.8.65-alpha — Password dell'invito
 - [x] Regola password e barra di robustezza nel modulo di invito; motivo reale dell’errore di registrazione. Verificato nel browser con un invito di prova poi rimosso.
+
+## v0.8.66-alpha — Foglio Situazione Tavoli
+- [x] Nuova stampa per sala → tavolo con prenotazioni, fasce libere bianche da compilare a penna, caratteri grandi su due colonne A4. Verificata con i dati reali del 17 dicembre in sola lettura: pranzo e cena su 1 foglio.

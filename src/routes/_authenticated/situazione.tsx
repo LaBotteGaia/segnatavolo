@@ -5,9 +5,10 @@ import { ArrowLeft, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { RestaurantGate } from "@/components/RestaurantGate";
 import { shiftName, useReservations, type Shift } from "@/lib/data";
+import { chronologicalServiceRows, tableSituation } from "@/lib/service-sheet";
 import { useMembership } from "@/lib/membership";
 import { APP_NAME } from "@/lib/extras";
-import { fmt, interval, toMin } from "@/lib/rotation";
+import { toMin } from "@/lib/rotation";
 import { useShiftAvailability } from "@/components/agenda/AvailabilityPanel";
 
 export const Route = createFileRoute("/_authenticated/situazione")({
@@ -18,9 +19,9 @@ export const Route = createFileRoute("/_authenticated/situazione")({
   head: () => ({
     meta: [
       { title: `Situazione Tavoli — ${APP_NAME}` },
-      { name: "description", content: "Riepilogo stampabile dei tavoli liberi e occupati del turno." },
+      { name: "description", content: "Foglio stampabile per sala e tavolo, con le fasce libere da compilare a penna." },
       { property: "og:title", content: `Situazione Tavoli — ${APP_NAME}` },
-      { property: "og:description", content: "Riepilogo stampabile dei tavoli liberi e occupati del turno." },
+      { property: "og:description", content: "Foglio stampabile per sala e tavolo, con le fasce libere da compilare a penna." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -33,72 +34,69 @@ function Situazione() {
   const { data: m } = useMembership();
   const { data: res = [] } = useReservations(d);
   const rows = res.filter((r) => r.shift === s);
-  const { tables, av, ranges, cfg, seats, booked } = useShiftAvailability(d, s, rows);
-  const start = Math.floor(toMin(ranges[s].from) / 30) * 30;
-  const end = Math.ceil((toMin(ranges[s].to) + cfg.duration) / 30) * 30;
-  const span = end - start;
-  const pct = (x: number) => `${((Math.min(Math.max(x, start), end) - start) / span) * 100}%`;
-  const ticks: number[] = [];
-  for (let x = start; x <= end; x += 30) ticks.push(x);
+  const { rooms, openRooms, tables, ranges, cfg, seats, booked } = useShiftAvailability(d, s, rows);
+  const groups = tableSituation(tables, openRooms, rows, toMin(ranges[s].from), toMin(ranges[s].to), cfg);
+  const nameOf = (id: string) => tables.find((t) => t.id === id)?.name ?? "?";
+  const unassigned = chronologicalServiceRows(rows.filter((r) => !r.no_show && !r.table_ids.length));
+  const closed = rooms.filter((r) => !openRooms.includes(r));
   const free = Math.max(0, seats - booked);
 
   return (
-    <div className="min-h-screen bg-background p-4 text-foreground print:bg-card print:p-0">
-      <style>{"@page { size: A4; margin: 10mm; } @media print { body { background: white !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; } }"}</style>
-      <div className="mb-4 flex gap-2 print:hidden">
+    <div className="min-h-screen bg-background p-4 text-foreground print:bg-transparent print:p-0">
+      <style>{"@page { size: A4 portrait; margin: 7mm; } @media print { body { background: white !important; print-color-adjust: exact; } }"}</style>
+      <div className="mb-4 flex flex-wrap items-center gap-2 print:hidden">
         <Button asChild variant="outline"><Link to="/agenda" search={{ d }}><ArrowLeft /> Agenda</Link></Button>
         <Button onClick={() => window.print()}><Printer /> Stampa / PDF</Button>
+        <p className="basis-full text-sm text-muted-foreground">Le righe bianche sono le fasce libere: servono per scrivere a penna prenotazioni successive e passanti.</p>
       </div>
-      <div className="mx-auto max-w-4xl bg-card p-6 text-sm text-foreground print:max-w-none print:p-0 print:text-[11px]">
-        <header className="mb-3 border-b-2 border-foreground pb-2">
-          <h1 className="font-display text-2xl font-bold">{m?.restaurants?.name ?? APP_NAME}</h1>
-          <p className="text-base font-semibold capitalize">Situazione Tavoli · {shiftName(s).toUpperCase()} — {format(parseISO(d), "EEEE d MMMM yyyy", { locale: it })}</p>
-          <p className="mt-1">Coperti: <b>Occupati {booked}</b> · <b>Liberi {free}</b> · <b>Totali {seats}</b></p>
+      <div className="mx-auto max-w-5xl bg-card p-4 text-foreground sm:p-6 print:max-w-none print:bg-transparent print:p-0">
+        <header className="mb-[2mm] border-b-2 border-foreground pb-[1.5mm]">
+          <h1 className="text-[15pt] font-bold leading-tight"><span className="capitalize">{shiftName(s).toUpperCase()} — {format(parseISO(d), "EEEE d MMMM yyyy", { locale: it })}</span></h1>
+          <p className="text-[11pt]">{m?.restaurants?.name ?? APP_NAME} · Situazione Tavoli · Coperti prenotati <b>{booked}</b> · liberi <b>{free}</b> su {seats}{closed.length > 0 && <> · Sale chiuse: {closed.map((r) => r.name).join(", ")}</>}</p>
         </header>
 
-        <table className="mb-4 w-full border-collapse border border-foreground">
-          <thead>
-            <tr>
-              {["Tavoli Liberi Tutto il Servizio", "Liberi 1° Turno (fino alle)", "Liberi 2° Turno (dalle)"].map((h) => (
-                <th key={h} className="w-1/3 border border-foreground p-1.5 text-left">{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            <tr className="align-top">
-              <td className="border border-foreground p-1.5">{av.free.map((t) => `${t.name} [${t.seats}p]`).join(" • ")}{!av.free.length && "—"}</td>
-              <td className="border border-foreground p-1.5">{av.first.map(({ t, until }) => <span key={t.id} className="mr-2 inline-block">{t.name} [{t.seats}p] → <b>{until}</b></span>)}{!av.first.length && "—"}</td>
-              <td className="border border-foreground p-1.5">{av.second.map(({ t, from }) => <span key={t.id} className="mr-2 inline-block">{t.name} [{t.seats}p] dalle <b>{from}</b></span>)}{!av.second.length && "—"}</td>
-            </tr>
-          </tbody>
-        </table>
-        {av.full.length > 0 && <p className="mb-3">Occupati tutto il servizio: {av.full.map((t) => `${t.name} [${t.seats}p]`).join(" · ")}</p>}
-
-        <h2 className="mb-1 font-bold">Planning orario</h2>
-        <div className="break-inside-avoid">
-          <div className="relative ml-16 h-4 text-[9px]">
-            {ticks.map((x) => <span key={x} className="absolute -translate-x-1/2" style={{ left: pct(x) }}>{x % 60 === 0 ? fmt(x) : "·"}</span>)}
-          </div>
-          {tables.map((t) => {
-            const its = rows.filter((r) => !r.no_show && r.table_ids.includes(t.id)).map((r) => ({ r, i: interval(r, cfg) })).filter((x) => !isNaN(x.i.start));
-            return (
-              <div key={t.id} className="flex items-center border-b border-foreground/30">
-                <span className="w-16 shrink-0 truncate text-[10px] font-semibold">{t.name} ({t.seats}p)</span>
-                <div className="relative h-4 flex-1">
-                  {ticks.map((x) => <span key={x} className="absolute inset-y-0 border-l border-foreground/20" style={{ left: pct(x) }} />)}
-                  {its.map(({ r, i }) => (
-                    <div key={r.id}>
-                      <div className="absolute inset-y-0.5 overflow-hidden whitespace-nowrap bg-foreground px-0.5 text-[8px] leading-3 text-background"
-                        style={{ left: pct(i.start), width: `calc(${pct(i.end)} - ${pct(i.start)})` }}>{r.name} {r.people}p</div>
-                      {i.free > i.end && <div className="absolute inset-y-0.5 border border-dashed border-foreground" style={{ left: pct(i.end), width: `calc(${pct(i.free)} - ${pct(i.end)})` }} />}
-                    </div>
-                  ))}
+        {unassigned.length > 0 && (
+          <p className="mb-[2mm] text-[11pt]"><b>Da assegnare:</b> {unassigned.map((r) => `${r.time || "—"} ${r.name} ${r.people}p`).join(" · ")}</p>
+        )}
+        <div className="gap-x-[6mm] md:columns-2 print:columns-2">
+          {groups.map(({ room, tables: list }) => (
+            <section key={room.id} aria-label={room.name} className="mb-[2mm]">
+              <h2 className="break-after-avoid border-b-2 border-foreground text-[12pt] font-bold uppercase tracking-wide">{room.name}</h2>
+              {list.map(({ table, lines }) => (
+                <div key={table.id} data-testid="situation-table" className="grid break-inside-avoid grid-cols-[17mm_minmax(0,1fr)] border-b border-foreground">
+                  <div className="flex flex-wrap items-baseline gap-x-[1mm] border-r border-foreground py-[0.8mm] pr-[1mm] leading-none">
+                    <span className="break-words text-[16pt] font-bold">{table.name}</span>
+                    <span aria-label={`${table.seats} posti`} className="text-[10pt]">{table.seats}p</span>
+                  </div>
+                  <div className="min-w-0 pl-[2mm]">
+                    {lines.map((l, n) => l.kind === "blank" ? (
+                      <div key={n} data-testid="situation-blank" className={`flex h-[7mm] items-end pb-[0.5mm] ${n < lines.length - 1 ? "border-b border-dotted border-foreground" : ""}`}>
+                        {l.label && <span className="whitespace-nowrap text-[10pt] tabular-nums">{l.label}</span>}
+                      </div>
+                    ) : (
+                      <div key={n} className={`py-[0.6mm] ${n < lines.length - 1 ? "border-b border-dotted border-foreground" : ""}`}>
+                        <div className="flex items-baseline gap-[1.5mm] text-[12pt] leading-tight">
+                          <span aria-hidden className="inline-block size-[3.5mm] shrink-0 translate-y-[0.5mm] border border-foreground" />
+                          <span className="shrink-0 whitespace-nowrap font-bold tabular-nums">{l.from}{l.to && `–${l.to}`}</span>
+                          <span className="min-w-0 flex-1 break-words font-bold">{l.r.name}{l.r.outside ? " (F)" : ""}</span>
+                          <span className="shrink-0 whitespace-nowrap font-bold tabular-nums">{l.r.people}p</span>
+                        </div>
+                        {(l.r.table_ids.length > 1 || l.r.notes) && (
+                          <div className="break-words pl-[5mm] text-[10pt] leading-tight">
+                            {l.r.table_ids.length > 1 && <span>con tav. {l.r.table_ids.filter((id) => id !== table.id).map(nameOf).join("+")}{l.r.notes ? " · " : ""}</span>}
+                            {l.r.notes}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            );
-          })}
-          <p className="mt-1 text-[9px]">Nero = prenotazione · tratteggio = riallestimento ({cfg.buffer} min) · bianco = libero</p>
+              ))}
+            </section>
+          ))}
         </div>
+        {!groups.length && <p className="text-[12pt]">Nessun tavolo disponibile in questo turno.</p>}
+
       </div>
     </div>
   );
