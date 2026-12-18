@@ -123,3 +123,7 @@
 
 ## v0.8.66-alpha — Foglio Situazione Tavoli
 - [x] Nuova stampa per sala → tavolo con prenotazioni, fasce libere bianche da compilare a penna, caratteri grandi su due colonne A4. Verificata con i dati reali del 17 dicembre in sola lettura: pranzo e cena su 1 foglio.
+
+## v0.8.67-alpha — Foglio di Sala Gantt
+- [x] Stampa Situazione Tavoli sostituita dal Gantt A4 orizzontale: scelta sale, tavoli liberi compattati, riallestimento, scala oraria, unioni in un solo blocco, note in legenda. Verificata in sola lettura con i dati del 18 dicembre: pranzo e cena su 1 foglio, anche con tutti i 31 tavoli.
+- [x] Gruppo "Stampe" dentro Strumenti di Servizio (non aperto nel browser: l'agenda resta vuota nella sessione automatizzata).

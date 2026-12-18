@@ -2,6 +2,7 @@
 export type Release = { version: string; date: string; items: string[] };
 
 export const CHANGELOG: Release[] = [
+  { version: 'v0.8.67-alpha', date: '18 dicembre 2026', items: ['Foglio di Sala Gantt al posto della stampa Situazione Tavoli: A4 orizzontale per sala e tavolo sulla linea del tempo, unioni in un solo blocco, spazi liberi bianchi da compilare a penna, scelta delle sale, tavoli liberi compattati, scala oraria e note in legenda.', 'Strumenti di Servizio: le stampe sono raccolte nel gruppo Stampe.'] },
   { version: 'v0.8.66-alpha', date: '17 dicembre 2026', items: ['Stampa Situazione Tavoli ridisegnata: per sala e numero di tavolo, con orari delle prenotazioni e fasce libere lasciate bianche per scrivere a penna passanti e prenotazioni successive; caratteri grandi su due colonne A4.'] },
   { version: 'v0.8.65-alpha', date: '15 dicembre 2026', items: ['Invito staff: regola della password spiegata nel modulo, con barra di robustezza che si aggiorna mentre si digita (minimo 8 caratteri).', 'Invito staff: se la registrazione non riesce viene indicato il motivo reale, ad esempio password troppo comune, invece del messaggio “email già utilizzata”.'] },
   { version: 'v0.8.64-alpha', date: '15 dicembre 2026', items: ['Riorganizzazione automatica disponibile anche a turno chiuso con prenotazioni per eventi privati; comando spostato sopra l’elenco e sempre raggiungibile durante lo scorrimento su schermi grandi.'] },

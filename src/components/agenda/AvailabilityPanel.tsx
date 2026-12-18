@@ -52,7 +52,7 @@ export function AvailabilityPanel({ open, onOpenChange, date, shift, rows, onPic
           <DialogTitle className="font-display text-2xl">📊 Situazione Tavoli · {shiftName(shift)}</DialogTitle>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm text-muted-foreground">Tocca un tavolo o uno spazio verde per creare una prenotazione già compilata.</p>
-            <Button asChild size="sm" variant="outline"><Link to="/situazione" search={{ d: date, s: shift }}><Printer /> Stampa Situazione</Link></Button>
+            <Button asChild size="sm" variant="outline"><Link to="/situazione" search={{ d: date, s: shift }}><Printer /> Foglio di Sala Gantt</Link></Button>
           </div>
         </DialogHeader>
 
