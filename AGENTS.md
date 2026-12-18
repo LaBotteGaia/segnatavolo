@@ -42,3 +42,4 @@
 - Legacy browsers: ES5 legacy-boot.ts first in __root head (polyfills, ?debug=1 overlay), build target chrome69; plugin-legacy unusable (no index.html). /lite uses inline styles only (Chrome 69 ignores @layer).
 
 - Passwords: rules in password-strength.ts (forms + server); account-creation errors map from the auth error code, never a fixed message.
+- Gantt Live: gantt-scheduler.ts is the pure move/relayout engine (lock policy from settings); GanttLive.tsx is inline-styled for /lite; table moves commit only via gantt_apply_changes (atomic, snapshot- and overlap-checked) so no partial relayouts persist.

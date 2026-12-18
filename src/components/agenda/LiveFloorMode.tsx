@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
 import { it } from "date-fns/locale";
-import { ArrowLeftRight, Minus, Plus, X, Zap } from "lucide-react";
+import { ArrowLeftRight, Minus, Plus, Printer, X, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -26,6 +26,9 @@ import { LiveTableButton } from './LiveTableButton';
 import { liveDestinations, outdoorZone } from '@/lib/live-destinations';
 import { recordLiveEvent, transferLive } from '@/lib/live-events';
 import { UnconfirmedAlerts } from './UnconfirmedAlerts';
+import { Link } from '@tanstack/react-router';
+import { GanttLive } from '@/components/gantt/GanttLive';
+import type { Shift } from '@/lib/data';
 
 type Target = { res: LiveRes; tableId: string };
 type WalkinDraft = { people: number; name: string; targetId?: string };
@@ -75,9 +78,11 @@ export function LiveFloorMode({ open, onOpenChange }: { open: boolean; onOpenCha
   const [swap, setSwap] = useState<{ from: Target; to: Target } | null>(null);
   const [busy, setBusy] = useState(false);
   const [zoom, setZoom] = useState(1);
+  const [mode, setMode] = useState<'gantt' | 'grid'>('gantt');
   const [focus, setFocus] = useState<string | null>(null);
   const [scomodo, setScomodo] = useState<{ table: RTable; people: number; then: () => void } | null>(null);
 
+  const showGrid = mode === 'grid' || !!moving || !!seating;
   const stateOf = (id: string): LiveTableState => liveTableState(id, rows, clock.minutes, settings);
   const counters = liveCounters(gridTables, rows, clock.minutes, settings);
   const tableName = (id: string) => tables.find((t) => t.id === id)?.name ?? "?";
@@ -283,7 +288,12 @@ export function LiveFloorMode({ open, onOpenChange }: { open: boolean; onOpenCha
           <span className="text-free">Liberi <b className="text-base">{counters.freeTables}</b></span>
           <span className="text-warning">In arrivo <b className="text-base">{counters.incomingTables}</b></span>
         </div>
-        <div className={cn("ml-auto items-center gap-1", landscape ? "flex" : "hidden sm:flex")} aria-label="Zoom griglia tavoli">
+        <div className="flex items-center gap-1" role="group" aria-label="Vista Sala Live">
+          <Button size="sm" variant={showGrid ? "secondary" : "default"} aria-pressed={!showGrid} onClick={() => { setMoving(null); setSeating(null); setMode('gantt'); }}>Gantt Live</Button>
+          <Button size="sm" variant={showGrid ? "default" : "secondary"} aria-pressed={showGrid} onClick={() => setMode('grid')}>Griglia classica</Button>
+          <Button asChild size="sm" variant="secondary"><Link to="/situazione" search={{ d: clock.date, s: shift as Shift }} onClick={close}><Printer /> Stampa A4</Link></Button>
+        </div>
+        <div className={cn("ml-auto items-center gap-1", !showGrid ? "hidden" : landscape ? "flex" : "hidden sm:flex")} aria-label="Zoom griglia tavoli">
           <Button size="icon" variant="secondary" aria-label="Riduci zoom" disabled={zoom <= ZOOM_MIN} onClick={() => setZoom((z) => Math.max(ZOOM_MIN, +(z - ZOOM_STEP).toFixed(1)))}><Minus /></Button>
           <Button variant="secondary" className="min-w-16" aria-label="Reimposta zoom" onClick={() => setZoom(1)}>{Math.round(zoom * 100)}%</Button>
           <Button size="icon" variant="secondary" aria-label="Aumenta zoom" disabled={zoom >= ZOOM_MAX} onClick={() => setZoom((z) => Math.min(ZOOM_MAX, +(z + ZOOM_STEP).toFixed(1)))}><Plus /></Button>
@@ -319,7 +329,13 @@ export function LiveFloorMode({ open, onOpenChange }: { open: boolean; onOpenCha
 
         <div className={cn("min-w-0 flex-1 overflow-auto p-3", !landscape && guests && "hidden")}>
           {!gridTables.length && <p className="p-6 text-center">Nessuna sala aperta in questo turno.</p>}
-          <div style={{ transform: `scale(${zoom})`, transformOrigin: "top left", width: `${100 / zoom}%` }}>
+          {!showGrid && gridTables.length > 0 && (
+            <GanttLive date={clock.date} shift={shift as Shift} rows={rows} tables={gridTables} rooms={openRooms} cfg={{ duration: settings.duration, buffer: settings.buffer }}
+              range={settings.shifts[shift as Shift]} nowMin={clock.minutes} canDrag lockPolicy={settings.ganttLockPolicy} restaurantId={restaurantId}
+              rules={settings.assignmentRules} customRules={customRules} onChanged={() => refreshService(qc)} onError={(m) => toast.error(m)}
+              onWalkin={(id) => setWalkin({ people: WALKIN_DEFAULT_PEOPLE, name: "Passante", targetId: id })} />
+          )}
+          <div className={showGrid ? undefined : "hidden"} style={{ transform: `scale(${zoom})`, transformOrigin: "top left", width: `${100 / zoom}%` }}>
             <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${landscape ? 150 : 120}px, 1fr))` }}>
               {gridTables.map((t) => {
                 const st = stateOf(t.id);

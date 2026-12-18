@@ -484,6 +484,13 @@
       "when": 1796933795246,
       "tag": "0068_retain_overdue_online_no_shows",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1797619308404,
+      "tag": "0069_gantt_apply_changes",
+      "breakpoints": true
     }
   ]
 }

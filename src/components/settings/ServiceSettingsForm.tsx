@@ -89,6 +89,12 @@ export function ServiceSettingsForm({ id, settings, walkinBuffer = 5, showWeathe
       </section>
 
       <section className="space-y-2">
+        <h3 className="font-display text-lg">Lucchetto nel Gantt Live</h3>
+        <label className="flex items-start gap-2 text-sm"><input type="radio" name="gantt-lock" className="mt-0.5 size-5" checked={st.ganttLockPolicy === "strict"} onChange={() => setSt((o) => ({ ...o, ganttLockPolicy: "strict" }))} /> <span><b>Blocco stretto</b>: una prenotazione col lucchetto non si trascina e non viene mai spostata da una riorganizzazione.</span></label>
+        <label className="flex items-start gap-2 text-sm"><input type="radio" name="gantt-lock" className="mt-0.5 size-5" checked={st.ganttLockPolicy === "confirm_override"} onChange={() => setSt((o) => ({ ...o, ganttLockPolicy: "confirm_override" }))} /> <span><b>Doppia conferma</b>: lo spostamento è proposto, ma si applica solo dopo la conferma esplicita dell'operatore.</span></label>
+      </section>
+
+      <section className="space-y-2">
         <h3 className="font-display text-lg">Rotazione tavoli</h3>
         <div className="grid grid-cols-2 gap-3">
           <label className="text-sm">Durata standard seduta

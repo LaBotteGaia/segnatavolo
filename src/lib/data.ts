@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { scopeRestaurant, useActiveRestaurantId } from "@/lib/tenant";
 import type { Tables } from "@/integrations/supabase/types";
 import { exceptionState, exceptionsOf, type ScheduleException } from './schedule-exceptions';
+import type { LockPolicy } from "./gantt-scheduler";
 
 export type Room = Tables<"rooms">;
 export type RTable = Tables<"restaurant_tables">;
@@ -317,6 +318,8 @@ export type RestaurantSettings = {
   assignmentRules: AssignmentRules;
   /** Sala Live lite: minuti dopo la fine del servizio in cui i tavoli occupati si liberano da soli */
   liveReleaseMinutes: number;
+  /** Gantt Live: come trattare le prenotazioni col lucchetto durante gli spostamenti */
+  ganttLockPolicy: LockPolicy;
 };
 
 export const DEFAULT_SETTINGS: RestaurantSettings = {
@@ -335,13 +338,14 @@ export const DEFAULT_SETTINGS: RestaurantSettings = {
   reorganize: true,
   assignmentRules: DEFAULT_ASSIGNMENT_RULES,
   liveReleaseMinutes: 150,
+  ganttLockPolicy: "strict",
 };
 
 export function normalizeSettings(raw: unknown): RestaurantSettings {
   const r = (raw && typeof raw === "object" ? raw : {}) as Partial<RestaurantSettings>;
   const shifts = { ...DEFAULT_SETTINGS.shifts };
   for (const s of ALL_SHIFTS) if (r.shifts?.[s]) shifts[s] = { ...shifts[s], ...r.shifts[s] };
-  return { shifts, weekly: r.weekly ?? {}, holidays: Array.isArray(r.holidays) ? r.holidays : [], schedule_exceptions:exceptionsOf(r.schedule_exceptions), duration: typeof r.duration === "number" ? r.duration : 90, buffer: typeof r.buffer === "number" ? r.buffer : 15, privacy: typeof r.privacy === "boolean" ? r.privacy : true, printPhones: r.printPhones === true, reserve: typeof r.reserve === "number" && r.reserve >= 0 ? Math.floor(r.reserve) : 4, reorganize: r.reorganize !== false, assignmentRules: normalizeAssignmentRules(r.assignmentRules), liveReleaseMinutes: typeof r.liveReleaseMinutes === "number" && r.liveReleaseMinutes >= 0 ? Math.min(600, Math.round(r.liveReleaseMinutes)) : 150 };
+  return { shifts, weekly: r.weekly ?? {}, holidays: Array.isArray(r.holidays) ? r.holidays : [], schedule_exceptions:exceptionsOf(r.schedule_exceptions), duration: typeof r.duration === "number" ? r.duration : 90, buffer: typeof r.buffer === "number" ? r.buffer : 15, privacy: typeof r.privacy === "boolean" ? r.privacy : true, printPhones: r.printPhones === true, reserve: typeof r.reserve === "number" && r.reserve >= 0 ? Math.floor(r.reserve) : 4, reorganize: r.reorganize !== false, assignmentRules: normalizeAssignmentRules(r.assignmentRules), liveReleaseMinutes: typeof r.liveReleaseMinutes === "number" && r.liveReleaseMinutes >= 0 ? Math.min(600, Math.round(r.liveReleaseMinutes)) : 150, ganttLockPolicy: r.ganttLockPolicy === "confirm_override" ? "confirm_override" : "strict" };
 }
 
 export const rangesOf = (st: RestaurantSettings): Ranges =>

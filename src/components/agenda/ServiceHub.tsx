@@ -28,7 +28,7 @@ export function ServiceHub({ date, shifts, selectedShift, onAvailability, onLive
         <div role="group" aria-labelledby="service-prints" className="flex flex-col gap-2 border-l-2 border-border pl-3">
           <div id="service-prints" className="flex items-center gap-2 text-sm font-semibold"><Printer className="size-4" /> Stampe</div>
           <Button asChild variant="outline" className="h-auto min-h-12 justify-start"><Link to="/foglio" search={{ d: date, s: shift }}><ClipboardList /> Foglio di Sala</Link></Button>
-          <Button asChild variant="outline" className="h-auto min-h-12 justify-start"><Link to="/situazione" search={{ d: date, s: shift }}><ChartGantt /> Foglio di Sala Gantt</Link></Button>
+          <Button asChild variant="outline" className="h-auto min-h-12 justify-start"><Link to="/situazione" search={{ d: date, s: shift }}><ChartGantt /> Foglio di Sala (Gantt)</Link></Button>
         </div>
         <EmergencyButton date={date} shifts={[shift]} className="h-auto min-h-12 justify-start" />
       </div>

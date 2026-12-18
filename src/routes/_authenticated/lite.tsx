@@ -14,6 +14,7 @@ import { toMin } from "@/lib/rotation";
 import { supabase } from "@/integrations/supabase/client";
 import { recordLiveEvent } from "@/lib/live-events";
 import { clearAssist } from "@/lib/assist";
+import { GanttLive } from "@/components/gantt/GanttLive";
 
 export const Route = createFileRoute("/_authenticated/lite")({
   head: () => ({
@@ -57,6 +58,7 @@ export function LitePage() {
   const current = walkinClock(now, settings).shift as Shift;
   const [shift, setShift] = useState<Shift>(current);
   const [view, setView] = useState<"arrivi" | "sala">("arrivi");
+  const [salaMode, setSalaMode] = useState<"gantt" | "grid">("gantt");
   const [busy, setBusy] = useState<string | null>(null);
   const [pick, setPick] = useState<string | null>(null);
   const [people, setPeople] = useState(2);
@@ -154,7 +156,11 @@ export function LitePage() {
               <button type="button" style={S.arrive} disabled={busy === r.id} onClick={() => void toggle(r.id, true)}>Segna arrivo</button>
             </div>)}
           </div>}
-          <div style={{ marginBottom: 8, fontSize: 15 }}>Verde libero · Arancio in arrivo (1 ora prima) · Arancio tratteggiato ritardo fino a 15 min · Viola NON ARRIVATO 15-30 min · Rosso occupato finché non lo liberi{isNow ? " · Verde: accomoda passante · Arancio: segna arrivo · Rosso: libera" : ""}</div>
+          <div style={{ marginBottom: 4 }}>
+            <button type="button" aria-pressed={salaMode === "gantt"} style={{ ...S.btn, ...(salaMode === "gantt" ? S.on : {}) }} onClick={() => setSalaMode("gantt")}>Gantt Live</button>
+            <button type="button" aria-pressed={salaMode === "grid"} style={{ ...S.btn, ...(salaMode === "grid" ? S.on : {}) }} onClick={() => setSalaMode("grid")}>Griglia classica</button>
+          </div>
+          {salaMode === "grid" && <div style={{ marginBottom: 8, fontSize: 15 }}>Verde libero · Arancio in arrivo (1 ora prima) · Arancio tratteggiato ritardo fino a 15 min · Viola NON ARRIVATO 15-30 min · Rosso occupato finché non lo liberi{isNow ? " · Verde: accomoda passante · Arancio: segna arrivo · Rosso: libera" : ""}</div>}
           {pick && (
             <div style={{ border: "3px solid #111", borderRadius: 6, padding: 8, marginBottom: 10, background: "#fff" }}>
               <strong>Passante al tavolo {tables.find((x) => x.id === pick)?.name}: persone</strong>
@@ -165,7 +171,13 @@ export function LitePage() {
               </div>
             </div>
           )}
-          <div style={S.grid}>
+          {salaMode === "gantt" && (
+            <GanttLive date={clock.date} shift={shift} rows={rows} tables={gridTables} rooms={openRooms} cfg={{ duration: settings.duration, buffer: settings.buffer }}
+              range={settings.shifts[shift]} nowMin={isNow ? clock.minutes : null} canDrag={false} lockPolicy={settings.ganttLockPolicy} restaurantId={restaurantId}
+              onChanged={() => qc.invalidateQueries({ queryKey: ["reservations"] })}
+              onWalkin={(id) => { const t = tables.find((x) => x.id === id); setPick(id); setPeople(Math.min(Math.max(t?.coperti_comodi ?? t?.seats ?? 2, 1), 8)); window.scrollTo(0, 0); }} />
+          )}
+          {salaMode === "grid" && <div style={S.grid}>
             {gridTables.map((t) => {
               const lt = isNow ? liteTableState(t.id, rows, clock.minutes, settings, releaseMin) : { state: liveTableState(t.id, rows, 0, settings), next: nextArrivalOn(t.id, rows, 0) };
               const st = lt.state;
@@ -180,7 +192,7 @@ export function LitePage() {
                 </div>
               );
             })}
-          </div>
+          </div>}
         </>
       )}
     </div>

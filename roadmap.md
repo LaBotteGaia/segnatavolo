@@ -127,3 +127,10 @@
 ## v0.8.67-alpha — Foglio di Sala Gantt
 - [x] Stampa Situazione Tavoli sostituita dal Gantt A4 orizzontale: scelta sale, tavoli liberi compattati, riallestimento, scala oraria, unioni in un solo blocco, note in legenda. Verificata in sola lettura con i dati del 18 dicembre: pranzo e cena su 1 foglio, anche con tutti i 31 tavoli.
 - [x] Gruppo "Stampe" dentro Strumenti di Servizio (non aperto nel browser: l'agenda resta vuota nella sessione automatizzata).
+
+## v0.8.68-alpha — Gantt Live
+- [x] Motore di spostamento separato dall'interfaccia (unioni, lucchetti stretto/doppia conferma, riorganizzazione senza sovrapposizioni) con test.
+- [x] Salvataggio atomico degli spostamenti nel database con controllo di sovrapposizione.
+- [x] Gantt Live in Sala Live completa (con trascinamento) e leggera (senza), con passaggio alla griglia classica.
+- [x] Blocco manuale di una fascia: non richiesto dall'utente, non costruito.
+- [x] Verificato nel browser con i dati del 18 dicembre e salvataggi bloccati: Gantt in Lite (pannelli blocco e spazio libero, ritorno alla griglia) e nella completa (trascinamento con proposta di riorganizzazione). Non provato su schermo tattile reale né sul terminale RCH; nessun salvataggio reale eseguito dal Gantt.

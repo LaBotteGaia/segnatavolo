@@ -1004,6 +1004,10 @@ export type Database = {
         Args: { _restaurant_id: string }
         Returns: Json
       }
+      gantt_apply_changes: {
+        Args: { _changes: Json; _override_locks?: boolean; _rid: string }
+        Returns: undefined
+      }
       get_invite: {
         Args: { _token: string }
         Returns: {
