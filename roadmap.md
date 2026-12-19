@@ -146,3 +146,7 @@
 ## v0.8.70-alpha — Inserimento rapido Lite
 - [x] Completare il pannello prenotazione con ricerca clienti, giorno/turno e selezione tavoli.
 - [x] 468 test superati, compilazione OK; browser desktop e telefono: ricerca e selezione multipla, apertura da Arrivi/Sala Live. Nessuna prenotazione reale modificata; terminale RCH fisico non disponibile. Versione v0.8.70-alpha.
+
+## v0.8.71-alpha — Modulo Lite compatto
+- [x] Compattare i campi e rendere richiudibile la scelta dei tavoli, con filtro sala e occupati opzionali.
+- [x] Escludere sale chiuse senza nascondere tavoli già selezionati; 473 test superati, compilazione OK e browser verificato su desktop, schermo 800×600 e telefono senza salvataggi reali. Il terminale RCH fisico resta da provare sul posto.

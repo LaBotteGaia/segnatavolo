@@ -36,6 +36,9 @@ export function LiteBookingForm({ date: initialDate, shift: initialShift, time: 
   const [time, setTime] = useState((reservation?.time ?? initialTime).slice(0, 5));
   const [notes, setNotes] = useState(reservation?.notes ?? '');
   const [ids, setIds] = useState(reservation?.table_ids ?? (tableId ? [tableId] : []));
+  const [tablesOpen, setTablesOpen] = useState(false);
+  const [roomFilter, setRoomFilter] = useState<string | null>(null);
+  const [showOccupied, setShowOccupied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [ack, setAck] = useState<string | null>(null);
@@ -94,25 +97,34 @@ export function LiteBookingForm({ date: initialDate, shift: initialShift, time: 
     finally { setBusy(false); }
   };
   const grouped = [...rooms.map((r) => ({ id: r.id, name: r.name })), ...Array.from(new Set(tables.filter((t) => !rooms.some((r) => r.id === t.room_id)).map((t) => t.room_id))).map((id) => ({ id, name: 'Sala' }))];
+  const openGroups = grouped.filter((room) => tables.some((t) => t.room_id === room.id) && !isRoomClosedFor(rooms.find((r) => r.id === room.id), date, shift));
+  const activeRoom = openGroups.some((r) => r.id === roomFilter) ? roomFilter : openGroups[0]?.id;
+  const visibleTables = tables.filter((t) => ids.includes(t.id) || (t.room_id === activeRoom && !isRoomClosedFor(rooms.find((r) => r.id === t.room_id), date, shift) && (showOccupied || !conflictOn(t.id)))).sort(compareTables(rooms));
+  const half: CSSProperties = { display: 'inline-block', verticalAlign: 'top', width: '50%', boxSizing: 'border-box', paddingRight: 6 };
   return <form aria-label={reservation ? 'Modifica prenotazione leggera' : 'Nuova prenotazione leggera'} style={{ border: '3px solid #111', padding: 12, marginBottom: 12, background: '#fff' }} onSubmit={(e) => { e.preventDefault(); void save(); }}>
     <strong style={{ display: 'block', marginBottom: 10 }}>{reservation ? 'Modifica prenotazione' : 'Nuova prenotazione'} · {date.split('-').reverse().join('/')} · Tavolo {selectedTableNames(ids, tables)}</strong>
-    <label>Data<input type="date" style={input} value={date} disabled={busy} onChange={(e) => { setDate(e.target.value); setAck(null); setForce(false); setError(''); }} /></label>
-    <label>Turno<select style={input} value={shift} disabled={busy} onChange={(e) => { setShift(e.target.value as Shift); setAck(null); setForce(false); setError(''); }}>{availableShifts.map((s) => <option key={s} value={s}>{s === 'sera' ? 'Cena' : s === 'pranzo' ? 'Pranzo' : 'Colazione'}</option>)}</select></label>
-    <label>Orario<input type="time" style={input} value={time} disabled={busy} onChange={(e) => changeTime(e.target.value)} /></label>
+    <div><label style={half}>Data<input type="date" style={input} value={date} disabled={busy} onChange={(e) => { setDate(e.target.value); setAck(null); setForce(false); setError(''); }} /></label>
+    <label style={half}>Turno<select style={input} value={shift} disabled={busy} onChange={(e) => { setShift(e.target.value as Shift); setAck(null); setForce(false); setError(''); }}>{availableShifts.map((s) => <option key={s} value={s}>{s === 'sera' ? 'Cena' : s === 'pranzo' ? 'Pranzo' : 'Colazione'}</option>)}</select></label></div>
+    <div><label style={half}>Orario<input type="time" style={input} value={time} disabled={busy} onChange={(e) => changeTime(e.target.value)} /></label>
+    <label style={half}>Coperti<input type="number" min="1" step="1" style={input} value={people} disabled={busy} onChange={(e) => setPeople(e.target.value)} /></label></div>
     <label>Nome cliente<input autoComplete="off" style={input} value={name} disabled={busy} onChange={(e) => { setName(e.target.value); setSearch(e.target.value); }} /></label>
     <label>Telefono<input type="tel" autoComplete="off" style={input} value={phone} disabled={busy} onChange={(e) => { setPhone(e.target.value); setSearch(e.target.value); }} /></label>
     {suggestions.length > 0 && <div aria-label="Clienti in anagrafica"><strong>Clienti in anagrafica</strong>{suggestions.map((c) => <button type="button" key={c.id} style={{ ...button, display: 'block', width: '100%', textAlign: 'left' }} disabled={busy} onClick={() => { setName(c.name); setPhone(c.phone ?? c.extra_phones?.[0] ?? ''); setSearch(''); }}>{c.name} · {c.phone ?? c.extra_phones?.[0] ?? 'Senza telefono'}</button>)}</div>}
-    <label>Coperti<input type="number" min="1" step="1" style={input} value={people} disabled={busy} onChange={(e) => setPeople(e.target.value)} /></label>
-    <label>Note<textarea style={input} value={notes} disabled={busy} onChange={(e) => setNotes(e.target.value)} /></label>
+    <label>Note<textarea rows={1} style={input} value={notes} disabled={busy} onChange={(e) => setNotes(e.target.value)} /></label>
     <fieldset style={{ margin: '10px 0', border: '2px solid #111' }} disabled={busy}>
       <legend>Tavoli — scegli uno o più</legend>
       <button type="button" style={button} aria-pressed={ids.length === 0} onClick={() => setIds([])}>Da assegnare</button>
+      <button type="button" style={button} aria-expanded={tablesOpen} aria-controls="lite-table-picker" onClick={() => setTablesOpen((open) => !open)}>{tablesOpen ? 'Chiudi tavoli' : 'Scegli tavoli'}</button>
       {!sameService && serviceRows.isLoading && <p>Caricamento disponibilità…</p>}
       {!sameService && serviceRows.isError && <p role="alert">Disponibilità non disponibile. <button type="button" style={button} onClick={() => void serviceRows.refetch()}>Riprova disponibilità</button></p>}
-      {grouped.map((room) => <div key={room.id}><strong style={{ display: 'block', marginTop: 12 }}>{room.name}</strong>{tables.filter((t) => t.room_id === room.id).sort(compareTables(rooms)).map((t) => {
+      {tablesOpen && <div id="lite-table-picker">
+        <label>Sala<select style={input} value={activeRoom ?? ''} onChange={(e) => setRoomFilter(e.target.value)}>{openGroups.length === 0 && <option value="">Nessuna sala aperta</option>}{openGroups.map((room) => <option key={room.id} value={room.id}>{room.name}</option>)}</select></label>
+        <label style={{ display: 'block', marginBottom: 8 }}><input type="checkbox" checked={showOccupied} onChange={(e) => setShowOccupied(e.target.checked)} /> Mostra anche occupati</label>
+        {visibleTables.length === 0 && <p>Nessun tavolo libero in questa sala all’orario scelto.</p>}
+        {visibleTables.map((t) => {
         const selected = ids.includes(t.id), conflict = conflictOn(t.id), closedRoom = isRoomClosedFor(rooms.find((r) => r.id === t.room_id), date, shift);
-        return <button type="button" key={t.id} aria-pressed={selected} disabled={!selected && (closedRoom || !!conflict || (!sameService && (serviceRows.isLoading || serviceRows.isError)))} style={{ ...button, background: selected ? '#111' : '#fff', color: selected ? '#fff' : '#111', borderColor: conflict || closedRoom ? '#a11' : '#111' }} onClick={() => setIds((prev) => prev.includes(t.id) ? prev.filter((id) => id !== t.id) : [...prev, t.id])}>Tavolo {t.name} · {t.coperti_comodi ?? t.seats}/{Math.max(t.coperti_max ?? t.seats, t.seats)} posti{closedRoom ? ' · Sala chiusa' : conflict ? ' · Occupato ' + conflict.time.slice(0, 5) : ''}</button>;
-      })}</div>)}
+        return <button type="button" key={t.id} aria-pressed={selected} disabled={!selected && (closedRoom || !!conflict || (!sameService && (serviceRows.isLoading || serviceRows.isError)))} style={{ ...button, padding: '8px 10px', margin: '0 6px 6px 0', fontSize: 16, minHeight: 44, background: selected ? '#111' : '#fff', color: selected ? '#fff' : '#111', borderColor: conflict || closedRoom ? '#a11' : '#111' }} onClick={() => setIds((prev) => prev.includes(t.id) ? prev.filter((id) => id !== t.id) : [...prev, t.id])}>T. {t.name} ({t.coperti_comodi ?? t.seats}-{Math.max(t.coperti_max ?? t.seats, t.seats)}p){closedRoom ? ' · Sala chiusa' : conflict ? ' · Occupato ' + conflict.time.slice(0, 5) : ''}</button>;
+      })}</div>}
       {ids.length > 0 && <p>Selezionati: {selectedTableNames(ids, tables)} · {comfort} posti comodi / {max} massimi</p>}
       {tooSmall && <p style={{ color: '#a11' }}>Troppi coperti per i tavoli assegnati.</p>}
       {overlap && <p style={{ color: '#a11' }}>Sovrapposizione con {overlap.name} delle {overlap.time.slice(0, 5)}.</p>}
