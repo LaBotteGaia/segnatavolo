@@ -24,8 +24,8 @@ const SLIDES = [
   },
   {
     icon: Clock3,
-    title: "⏱️ Rotazione Tavoli & Situazione Disponibilità",
-    text: "I tavoli gestiscono automaticamente il secondo turno (1h 30m di permanenza + 15m di riallestimento). Apri 'Situazione Tavoli' per vedere istantaneamente quali tavoli sono liberi al 1° o 2° turno mentre hai il cliente al telefono.",
+    title: "⏱️ Rotazione Tavoli & Gantt Live",
+    text: "Apri Sala Live per vedere prenotazioni e spazi liberi nel Gantt. Parte da Adesso: scegli un altro giorno e turno per inserire o modificare prenotazioni, oppure torna al servizio in corso con un tocco.",
   },
   {
     icon: Users,

@@ -35,7 +35,6 @@ import { ConnectionDot } from "@/components/ConnectionDot";
 import { WhatsNew } from "@/components/ChangelogDialog";
 import { TutorialAutoOpen } from "@/components/TutorialDialog";
 import { APP_NAME } from "@/lib/extras";
-import { AvailabilityPanel } from "@/components/agenda/AvailabilityPanel";
 import { ReorganizeButton } from "@/components/agenda/ReorganizeButton";
 import { WeatherBadge } from '@/components/agenda/WeatherBadge';
 import { UnconfirmedAlerts } from '@/components/agenda/UnconfirmedAlerts';
@@ -87,7 +86,6 @@ function AgendaPage() {
   const [newShift, setNewShift] = useState<Shift | null>(null);
   const [liveOpen, setLiveOpen] = useState(false);
   const [prefill, setPrefill] = useState<{ time: string; tables: string[] }>({ time: "", tables: [] });
-  const [availShift, setAvailShift] = useState<Shift | null>(null);
   const [bookCustomer, setBookCustomer] = useState<string | undefined>(undefined);
   const [voiceDraft, setVoiceDraft] = useState<{ name: string; phone: string; people: number; notes: string; outside: boolean } | undefined>(undefined);
   const openNew = (s: Shift, p: { time: string; tables: string[] } = { time: "", tables: [] }) => { setVoiceDraft(undefined); setBookCustomer(undefined); setPrefill(p); setNewShift(s); };
@@ -168,15 +166,16 @@ function AgendaPage() {
   const key = ["reservations", date, restaurantId];
   useEffect(() => { setMonth(parseISO(date)); }, [date]);
 
-  const update = async (id: string, patch: Partial<Reservation>) => {
-    void qc.cancelQueries({ queryKey: key });
-    qc.setQueryData<Reservation[]>(key, (old) => old?.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+  const update = async (id: string, patch: Partial<Reservation>, targetDate = date) => {
+    const targetKey = ["reservations", targetDate, restaurantId];
+    void qc.cancelQueries({ queryKey: targetKey });
+    qc.setQueryData<Reservation[]>(targetKey, (old) => old?.map((r) => (r.id === id ? { ...r, ...patch } : r)));
     const { error } = await supabase.from("reservations").update(patch).eq("id", id).eq("restaurant_id", restaurantId ?? "");
     if (error) {
       toast.error("Salvataggio non riuscito");
-      qc.invalidateQueries({ queryKey: key });
+      qc.invalidateQueries({ queryKey: targetKey });
     }
-    qc.invalidateQueries({ queryKey: key });
+    qc.invalidateQueries({ queryKey: targetKey });
     qc.invalidateQueries({ queryKey: ["customer-history"] });
     qc.invalidateQueries({ queryKey: ["search"] });
     qc.invalidateQueries({ queryKey: ["reservations-month"] });
@@ -428,7 +427,7 @@ function AgendaPage() {
           <VoiceDictation onResult={openVoice} selectedDate={date} className="col-span-2 flex-none" />
           <AgendaPhotoImport date={date} shifts={shifts} fallbackShift={mobileShift} onDone={(d, s) => { setDate(d); setMobileShift(s); }} className="col-span-2" />
           <div className="col-span-4"><ServiceNotifications /></div>
-          <div className="col-span-8"><ServiceHub onLive={() => setLiveOpen(true)} requestedOpen={search.service} onRequestedClose={() => navigate({ search: ({ service: _service, ...rest }) => rest, replace: true })} date={date} shifts={shifts} selectedShift={mobileShift} onAvailability={setAvailShift} /></div>
+          <div className="col-span-8"><ServiceHub onLive={() => setLiveOpen(true)} requestedOpen={search.service} onRequestedClose={() => navigate({ search: ({ service: _service, ...rest }) => rest, replace: true })} date={date} shifts={shifts} selectedShift={mobileShift} /></div>
         </div>
         <div style={{ gridTemplateColumns: `repeat(${Math.max(shifts.length, 1)}, minmax(0, 1fr))` }} className="mt-2 grid w-full max-w-none gap-1 rounded-md bg-desk-foreground/10 p-1 agenda-wide:hidden">
           {shifts.map((s) => (
@@ -466,9 +465,10 @@ function AgendaPage() {
       <TutorialAutoOpen />
       <footer className="mt-6 flex shrink-0 items-center agenda-wide:mt-0 agenda-wide:pb-1 justify-center gap-2 text-xs text-desk-foreground/70">{APP_NAME} <VersionBadge /> <ConnectionDot /></footer>
       <NewReservationDialog open={!!newShift} onOpenChange={(o) => !o && setNewShift(null)} initialDate={date} initialShift={newShift ?? mobileShift} onCreate={create} initialTime={prefill.time} initialTables={prefill.tables} initialCustomerId={bookCustomer} initialDraft={voiceDraft} />
-      <LiveFloorMode open={liveOpen} onOpenChange={setLiveOpen} />
-      <AvailabilityPanel open={!!availShift} onOpenChange={(o) => !o && setAvailShift(null)} date={date} shift={availShift ?? mobileShift}
-        rows={availShift ? byShift(availShift) : []} onPick={(time, tableId) => { const s = availShift ?? mobileShift; setAvailShift(null); openNew(s, { time, tables: [tableId] }); }} />
+      <LiveFloorMode open={liveOpen} onOpenChange={setLiveOpen} onCreate={create}
+        renderEditor={(r, others, isNow) => <ReservationRow r={r} others={others} highlight allowAttendance={isNow}
+          onUpdate={async (patch) => { await update(r.id, patch, r.date); await refreshService(qc); }} onDelete={() => remove(r)}
+          onCustomerPhone={(phone) => saveCustomerPhone(r, phone)} onMove={(v) => move(r, v)} onDuplicate={(v) => duplicate(r, v)} />} />
     </div>
   );
 }

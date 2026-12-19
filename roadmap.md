@@ -134,3 +134,11 @@
 - [x] Gantt Live in Sala Live completa (con trascinamento) e leggera (senza), con passaggio alla griglia classica.
 - [x] Blocco manuale di una fascia: non richiesto dall'utente, non costruito.
 - [x] Verificato nel browser con i dati del 18 dicembre e salvataggi bloccati: Gantt in Lite (pannelli blocco e spazio libero, ritorno alla griglia) e nella completa (trascinamento con proposta di riorganizzazione). Non provato su schermo tattile reale né sul terminale RCH; nessun salvataggio reale eseguito dal Gantt.
+
+## v0.8.69-alpha — Sala Live per qualsiasi giorno
+- [x] Eliminare Situazione & Disponibilità, conservando calcoli della stampa e rimandi alle note.
+- [x] Navigazione Adesso / giorno / turno nella Sala Live completa e leggera, con eventi reali solo nel servizio corrente.
+- [x] Inserimento e modifica rapidi dal Gantt sul giorno scelto; mantenere i salvataggi e la sincronizzazione.
+- [x] Verificare test, compilazione e flusso nel browser senza modificare prenotazioni reali.
+
+- [x] Browser: menu senza duplicato, giorno futuro, Adesso, apertura inserimento e modifica in completa e lite, senza salvare dati reali. Salvataggio su giorno/tavolo selezionati verificato nei test simulati, non su prenotazioni operative.

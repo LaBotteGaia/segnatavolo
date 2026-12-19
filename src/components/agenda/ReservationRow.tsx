@@ -29,9 +29,10 @@ import { ReservationReminder } from './ReservationReminder';
 export const ROW_GRID = "grid items-center gap-x-1 grid-cols-[2rem_3rem_minmax(0,1fr)_2.3rem_4.5rem_1rem] lg:gap-x-3 xl:grid-cols-[2.5rem_3.5rem_minmax(0,1fr)_3rem_5.5rem_1.25rem]";
 
 export function ReservationRow({
-  r, others, onUpdate, onDelete, onCustomerPhone, onMove, onDuplicate, dayExtra = null, highlight = false,
+  r, others, onUpdate, onDelete, onCustomerPhone, onMove, onDuplicate, dayExtra = null, highlight = false, allowAttendance = true,
 }: {
   highlight?: boolean;
+  allowAttendance?: boolean;
   r: Reservation;
   others: Reservation[];
   onUpdate: (patch: Partial<Reservation>) => void;
@@ -101,7 +102,7 @@ export function ReservationRow({
     <div ref={rowRef} className={cn("relative ruled-row scroll-mt-64 agenda-wide:scroll-mt-20", liveChange && "live-row-flash", highlight && "rounded-sm ring-2 ring-primary bg-primary/10", mismatch && "rounded-sm ring-2 ring-warning ring-inset bg-warning/10")}>
       <div className={cn(ROW_GRID, "relative min-h-11")}>
         <div className="relative z-10 grid min-h-11 place-items-center">
-          <Checkbox className="size-6 bg-paper" aria-label={`Arrivato: ${r.name}`} checked={r.arrived} onCheckedChange={(v) => setArrived(v === true)} />
+          <Checkbox className="size-6 bg-paper" aria-label={`Arrivato: ${r.name}`} checked={r.arrived} disabled={!allowAttendance} onCheckedChange={(v) => setArrived(v === true)} />
         </div>
       <Button variant="ghost"
         type="button"
@@ -199,7 +200,7 @@ export function ReservationRow({
           </div>
 
           <div className="flex flex-wrap gap-x-5 gap-y-2">
-            <label className="flex items-center gap-2"><Checkbox checked={r.arrived} onCheckedChange={(v) => setArrived(v === true)} /> Arrivato</label>
+            <label className="flex items-center gap-2"><Checkbox checked={r.arrived} disabled={!allowAttendance} onCheckedChange={(v) => setArrived(v === true)} /> Arrivato</label>
             <label className="flex items-center gap-2"><Checkbox checked={r.outside} onCheckedChange={(v) => onUpdate({ outside: !!v })} /> Fuori</label>
             <label className="flex items-center gap-2"><Checkbox checked={r.is_new} onCheckedChange={(v) => onUpdate({ is_new: !!v })} /> Nuovo cliente</label>
           </div>

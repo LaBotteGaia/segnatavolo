@@ -21,6 +21,8 @@ export type GanttLiveProps = {
   onChanged: () => void | Promise<unknown>;
   rules?: AssignmentRules | undefined; customRules?: ActiveRule[] | undefined;
   onWalkin?: ((tableId: string) => void) | undefined; onError?: ((message: string) => void) | undefined;
+  onNew?: ((time: string, tableId: string) => void) | undefined;
+  onEdit?: ((r: Reservation) => void) | undefined;
 };
 
 // Solo stili in linea e CSS semplice: deve funzionare anche sui terminali datati della versione leggera.
@@ -228,6 +230,7 @@ export function GanttLive(p: GanttLiveProps) {
           <div data-testid="gl-panel" style={S.panel}>
             <div style={{ fontWeight: "bold", fontSize: 17 }}>{r.tavolo_bloccato ? "🔒 " : ""}{r.time} {r.name} · {r.people}p · {label(r.table_ids)} · fino {dur < 0 ? "fine serata" : fmt(it.end)}{dur >= 0 ? " (libero dalle " + fmt(it.free) + ")" : ""}</div>
             {r.notes ? <div style={{ fontSize: 14 }}>{r.notes}</div> : null}
+            {p.onEdit && <button type="button" style={S.btn} disabled={busy} onClick={() => p.onEdit?.(r)}>Modifica prenotazione</button>}
             {nowMin !== null && !freed && r.table_ids.length > 0 && <div style={{ marginTop: 6 }}>
               <button type="button" disabled={busy} style={{ ...S.btn, ...S.on }} onClick={() => void liveEvent(r, r.arrived ? "departure" : "arrival")}>{r.arrived ? "Libera tavolo" : "Segna arrivo"}</button>
             </div>}
@@ -257,6 +260,7 @@ export function GanttLive(p: GanttLiveProps) {
           <div data-testid="gl-panel" style={S.panel}>
             <div style={{ fontWeight: "bold", fontSize: 17 }}>T.{selTable.name} ({selTable.seats}p) libero {fmt(sel.from)}–{fmt(sel.to)} · {sel.to - sel.from} min</div>
             <div style={{ marginTop: 6 }}>
+              {p.onNew && <button type="button" disabled={busy} style={{ ...S.btn, ...S.on }} onClick={() => p.onNew?.(fmt(sel.from), selTable.id)}>Nuova prenotazione</button>}
               {fits.map((r) => <button key={r.id} type="button" disabled={busy} style={{ ...S.btn, ...S.on }} onClick={() => void commit([{ id: r.id, name: r.name, people: r.people, from: [], to: [selTable.id], scomodi: r.people > (selTable.coperti_comodi ?? selTable.seats), locked: !!r.tavolo_bloccato }], r.name + " assegnato al T." + selTable.name)}>Assegna {r.time} {r.name} {r.people}p</button>)}
               {!fits.length && <span style={{ marginRight: 10 }}>Nessuna prenotazione «Da assegnare» adatta a questa finestra.</span>}
               {nowInside && p.onWalkin && <button type="button" style={S.btn} onClick={() => { const id = selTable.id; setSel(null); p.onWalkin?.(id); }}>Accomoda passante</button>}

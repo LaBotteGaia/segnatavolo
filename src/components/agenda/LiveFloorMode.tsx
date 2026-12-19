@@ -1,7 +1,7 @@
 type ResPatch = { arrived?: boolean; no_show?: boolean; duration_min?: number | null; buffer_min?: number | null };
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { format, parseISO } from "date-fns";
+import { addDays, format, parseISO } from "date-fns";
 import { it } from "date-fns/locale";
 import { ArrowLeftRight, Minus, Plus, Printer, X, Zap } from "lucide-react";
 import { toast } from "sonner";
@@ -10,7 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
-import { compareTables, useActiveCustomRules, wallsOf, shiftName, useReservations, useRooms, useTables, type RTable } from "@/lib/data";
+import { activeShifts, compareTables, useActiveCustomRules, wallsOf, shiftName, useReservations, useRooms, useTables, type Reservation, type RTable } from "@/lib/data";
 import { useSettings, useWalkinBuffer } from "@/lib/membership";
 import { useActiveRestaurantId } from "@/lib/tenant";
 import { useServiceClock } from "@/lib/extras";
@@ -29,6 +29,9 @@ import { UnconfirmedAlerts } from './UnconfirmedAlerts';
 import { Link } from '@tanstack/react-router';
 import { GanttLive } from '@/components/gantt/GanttLive';
 import type { Shift } from '@/lib/data';
+import { liveServiceContext, type SelectedService } from '@/lib/live-service-context';
+import { NewReservationDialog, type NewReservationInput } from './NewReservationDialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 type Target = { res: LiveRes; tableId: string };
 type WalkinDraft = { people: number; name: string; targetId?: string };
@@ -47,7 +50,11 @@ function useIsLandscape() {
 }
 
 /** Modalità Servizio Live: HUD a tutto schermo, solo orizzontale, con colonna arrivi e griglia tavoli ordinata. */
-export function LiveFloorMode({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
+export function LiveFloorMode({ open, onOpenChange, onCreate, renderEditor }: {
+  open: boolean; onOpenChange: (v: boolean) => void;
+  onCreate: (v: NewReservationInput) => Promise<boolean>;
+  renderEditor: (r: Reservation, rows: Reservation[], isNow: boolean) => ReactNode;
+}) {
   const landscape = useIsLandscape();
   const [guests, setGuests] = useState(false);
   const now = useServiceClock();
@@ -55,10 +62,15 @@ export function LiveFloorMode({ open, onOpenChange }: { open: boolean; onOpenCha
   const customRules = useActiveCustomRules();
   const qc = useQueryClient();
   const restaurantId = useActiveRestaurantId();
-  const clock = serviceClock(now);
+  const realClock = serviceClock(now);
   const walk = walkinClock(now, settings);
-  const shift = walk.shift;
-  const { data: allRows = [] } = useReservations(clock.date);
+  const [service, setService] = useState<SelectedService>(null);
+  const context = liveServiceContext(realClock.date, walk.shift, realClock.minutes, service);
+  const { shift, isNow } = context;
+  const clock = { date: context.date, minutes: context.nowMin ?? 0 };
+  const [newBooking, setNewBooking] = useState<{ time: string; tables: string[] } | null>(null);
+  const [editId, setEditId] = useState<string | null>(null);
+  const { data: allRows = [], isLoading, isError } = useReservations(clock.date);
   const { data: rooms = [] } = useRooms();
   const { data: tables = [] } = useTables();
   const rows = useMemo(() => allRows.filter((r) => r.shift === shift), [allRows, shift]);
@@ -93,13 +105,15 @@ export function LiveFloorMode({ open, onOpenChange }: { open: boolean; onOpenCha
   const zoneOf = (t: RTable) => outdoorZone(t, rooms);
   const destinationTables = (from: Target) => liveDestinations(gridTables, rooms, tables.find((t) => t.id === from.tableId), from.res, rows, clock.minutes, settings);
 
-  const reset = () => { setSelected(null); setMoving(null); setWalkin(null); setSeating(null); setConfirmFreed(null); setLimited(null); setSwap(null); setBusy(false); setFocus(null); };
+  const reset = () => { setSelected(null); setMoving(null); setWalkin(null); setSeating(null); setConfirmFreed(null); setLimited(null); setSwap(null); setBusy(false); setFocus(null); setEditId(null); setNewBooking(null); };
+  const chooseService = (value: SelectedService) => { reset(); setService(value); };
   const done = () => {};
   const close = () => { reset(); setScomodo(null); onOpenChange(false); };
 
   useEffect(() => {
     if (!open) return;
     reset();
+    setService(null);
     setGuests(false);
     const el = document.documentElement;
     void el.requestFullscreen?.().then(() => (screen.orientation as unknown as { lock?: (o: string) => Promise<void> })?.lock?.("landscape")?.catch(() => {})).catch(() => {});
@@ -225,6 +239,12 @@ export function LiveFloorMode({ open, onOpenChange }: { open: boolean; onOpenCha
 
   const onTableTap = (t: RTable) => {
     if (busy) return;
+    if (!isNow) {
+      const next = rows.find((r) => !r.no_show && r.table_ids.includes(t.id));
+      if (next) setEditId(next.id);
+      else setNewBooking({ time: settings.shifts[shift].from, tables: [t.id] });
+      return;
+    }
     const st = stateOf(t.id);
     if (moving) {
       if (t.id === moving.tableId) return setMoving(null);
@@ -258,7 +278,7 @@ export function LiveFloorMode({ open, onOpenChange }: { open: boolean; onOpenCha
     <div key={r.id} className={cn("flex items-start gap-2 rounded-md border border-desk-foreground/15 bg-desk-foreground/5 p-2", focus && r.table_ids.includes(focus) && "ring-2 ring-free")}
       onClick={() => r.table_ids[0] && setFocus(r.table_ids[0])} role="button" tabIndex={0}
       onKeyDown={(e) => { if (e.key === "Enter" && r.table_ids[0]) setFocus(r.table_ids[0]); }}>
-      <Checkbox className="mt-0.5 size-6 shrink-0" aria-label={`Arrivato: ${r.name}`} checked={r.arrived}
+      <Checkbox className="mt-0.5 size-6 shrink-0" aria-label={`Arrivato: ${r.name}`} checked={r.arrived} disabled={!isNow || busy}
         onClick={(e) => e.stopPropagation()} onCheckedChange={(v) => void setArrived(r, v === true)} />
       <div className="min-w-0 flex-1 leading-tight">
         <p className="font-semibold">{r.name}</p>
@@ -275,15 +295,26 @@ export function LiveFloorMode({ open, onOpenChange }: { open: boolean; onOpenCha
   );
 
   return (
-    <div className="fixed inset-0 z-[60] flex flex-col bg-desk text-desk-foreground" data-no-swipe role="dialog" aria-label="Modalità Sala Live">
-      <div className="shrink-0"><UnconfirmedAlerts rows={rows} /></div>
+    <div className={cn("fixed inset-0 flex flex-col bg-desk text-desk-foreground", newBooking || editId ? "z-40" : "z-[60]")} data-no-swipe role="dialog" aria-label="Modalità Sala Live">
+      {isNow && <div className="shrink-0"><UnconfirmedAlerts rows={rows} /></div>}
       <header className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-desk-foreground/10 px-3 py-2">
         <h2 className="font-display text-lg leading-none">{shiftName(shift).toUpperCase()} — {dateLabel}</h2>
-        <Button size="sm" variant="secondary" onClick={() => { setSelected(null); setMoving(null); setWalkin({ people: WALKIN_DEFAULT_PEOPLE, name: "Passante" }); }}>
+        <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Giorno e turno Sala Live">
+          <Button size="sm" variant={service === null ? "default" : "secondary"} disabled={busy} onClick={() => chooseService(null)}>Adesso</Button>
+          <Button size="sm" variant="secondary" aria-label="Giorno precedente Sala Live" disabled={busy} onClick={() => chooseService({ date: format(addDays(parseISO(clock.date), -1), 'yyyy-MM-dd'), shift })}>‹</Button>
+          <Input type="date" aria-label="Giorno Sala Live" className="w-40 bg-paper text-foreground" value={clock.date} disabled={busy} onChange={(e) => { if (e.target.value) chooseService({ date: e.target.value, shift }); }} />
+          <Button size="sm" variant="secondary" aria-label="Giorno successivo Sala Live" disabled={busy} onClick={() => chooseService({ date: format(addDays(parseISO(clock.date), 1), 'yyyy-MM-dd'), shift })}>›</Button>
+          <Select value={shift} disabled={busy} onValueChange={(v) => { if (v === 'pranzo' || v === 'sera' || v === 'colazione') chooseService({ date: clock.date, shift: v }); }}>
+            <SelectTrigger aria-label="Turno Sala Live" className="w-32 bg-paper text-foreground"><SelectValue /></SelectTrigger>
+            <SelectContent>{activeShifts(settings).map((s) => <SelectItem key={s} value={s}>{shiftName(s)}</SelectItem>)}</SelectContent>
+          </Select>
+        </div>
+        <Button size="sm" variant="secondary" disabled={busy || isLoading || isError} onClick={() => setNewBooking({ time: '', tables: [] })}><Plus /> Nuova prenotazione</Button>
+        <Button size="sm" variant="secondary" disabled={!isNow || busy} onClick={() => { setSelected(null); setMoving(null); setWalkin({ people: WALKIN_DEFAULT_PEOPLE, name: "Passante" }); }}>
           <Zap /> Accomoda al Volo
         </Button>
         {!landscape && <Button size="sm" variant={guests ? "default" : "secondary"} onClick={() => setGuests((g) => !g)}>{guests ? "Tavoli" : `Ospiti (${lists.incoming.length + lists.seated.length + lists.noShows.length})`}</Button>}
-        <div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-wide">
+        <div className={cn("items-center gap-3 text-xs font-semibold uppercase tracking-wide", isNow ? "flex" : "hidden")}>
           <span>🪑 Seduti <b className="text-base">{counters.seatedCovers}</b></span>
           <span className="text-free">Liberi <b className="text-base">{counters.freeTables}</b></span>
           <span className="text-warning">In arrivo <b className="text-base">{counters.incomingTables}</b></span>
@@ -300,6 +331,7 @@ export function LiveFloorMode({ open, onOpenChange }: { open: boolean; onOpenCha
         </div>
         <Button size="icon" variant="secondary" aria-label="Esci dalla Modalità Sala Live" title="Esci dalla Modalità Sala Live" onClick={close} className="ml-1"><X /></Button>
       </header>
+      {!isNow && <p className="shrink-0 border-b border-desk-foreground/10 px-3 py-2 text-sm">Pianificazione: tocca una prenotazione per modificarla o uno spazio libero per inserirne una. Arrivi, uscite e passanti sono disponibili solo nel servizio in corso.</p>}
 
       {(moving || seating) && (
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-desk-foreground/10 bg-desk-foreground/10 px-3 py-1.5 text-sm font-semibold">
@@ -328,11 +360,14 @@ export function LiveFloorMode({ open, onOpenChange }: { open: boolean; onOpenCha
         </aside>}
 
         <div className={cn("min-w-0 flex-1 overflow-auto p-3", !landscape && guests && "hidden")}>
+          {isLoading && <p role="status">Caricamento prenotazioni…</p>}
+          {isError && <p role="alert">Prenotazioni non disponibili. Riprova aggiornando.</p>}
           {!gridTables.length && <p className="p-6 text-center">Nessuna sala aperta in questo turno.</p>}
-          {!showGrid && gridTables.length > 0 && (
-            <GanttLive date={clock.date} shift={shift as Shift} rows={rows} tables={gridTables} rooms={openRooms} cfg={{ duration: settings.duration, buffer: settings.buffer }}
-              range={settings.shifts[shift as Shift]} nowMin={clock.minutes} canDrag lockPolicy={settings.ganttLockPolicy} restaurantId={restaurantId}
+          {!showGrid && gridTables.length > 0 && !isLoading && !isError && (
+            <GanttLive key={`${clock.date}|${shift}`} date={clock.date} shift={shift as Shift} rows={rows} tables={gridTables} rooms={openRooms} cfg={{ duration: settings.duration, buffer: settings.buffer }}
+              range={settings.shifts[shift as Shift]} nowMin={context.nowMin} canDrag lockPolicy={settings.ganttLockPolicy} restaurantId={restaurantId}
               rules={settings.assignmentRules} customRules={customRules} onChanged={() => refreshService(qc)} onError={(m) => toast.error(m)}
+              onNew={(time, id) => setNewBooking({ time, tables: [id] })} onEdit={(r) => setEditId(r.id)}
               onWalkin={(id) => setWalkin({ people: WALKIN_DEFAULT_PEOPLE, name: "Passante", targetId: id })} />
           )}
           <div className={showGrid ? undefined : "hidden"} style={{ transform: `scale(${zoom})`, transformOrigin: "top left", width: `${100 / zoom}%` }}>
@@ -341,7 +376,7 @@ export function LiveFloorMode({ open, onOpenChange }: { open: boolean; onOpenCha
                 const st = stateOf(t.id);
                 const flashing = (moving || seating) && st.kind === "free";
                 return (
-                  <LiveTableButton key={t.id} id={`live-t-${t.id}`} type="button" disabled={busy} onClick={() => onTableTap(t)} onHold={() => { if (!busy && !moving && !seating && st.kind !== "free") setSelected({ res: st.res, tableId: t.id }); }} aria-label={`Tavolo ${t.name}`}
+                  <LiveTableButton key={t.id} id={`live-t-${t.id}`} type="button" disabled={busy || isLoading || isError} onClick={() => onTableTap(t)} onHold={() => { if (isNow && !busy && !moving && !seating && st.kind !== "free") setSelected({ res: st.res, tableId: t.id }); }} aria-label={`Tavolo ${t.name}`}
                     className={cn("flex min-h-28 flex-col items-center justify-center gap-0.5 rounded-md border-2 p-2 select-none text-center leading-tight transition-colors",
                       st.kind === "seated" ? "border-busy bg-busy text-busy-foreground" : st.kind === "incoming" ? (st.phase === "overdue" ? "border-dashed border-4 border-violet-600 bg-violet-100 text-violet-950" : st.phase === "late" ? "border-dashed border-orange-600 bg-orange-200 text-orange-950" : "border-warning bg-warning/25 text-desk-foreground") : "border-free bg-free/15 text-desk-foreground",
                       flashing && "live-flash", focus === t.id && "ring-4 ring-free", recommendedId === t.id && "ring-4 ring-recommendation")}>
@@ -459,6 +494,15 @@ export function LiveFloorMode({ open, onOpenChange }: { open: boolean; onOpenCha
           </div>
         </div>
       )}
+      <NewReservationDialog open={!!newBooking} onOpenChange={(o) => { if (!o) setNewBooking(null); }} initialDate={clock.date} initialShift={shift}
+        initialTime={newBooking?.time ?? ''} initialTables={newBooking?.tables ?? []}
+        onCreate={async (v) => { const saved = await onCreate(v); if (saved) await refreshService(qc); return saved; }} />
+      {editId && <div className="absolute inset-0 z-10 overflow-y-auto bg-desk p-3" role="dialog" aria-label="Modifica prenotazione Sala Live">
+        <Button variant="secondary" onClick={() => setEditId(null)}>Torna al Gantt</Button>
+        <div className="mx-auto mt-3 max-w-3xl rounded-lg bg-paper p-4 text-foreground">
+          {rows.find((r) => r.id === editId) ? renderEditor(rows.find((r) => r.id === editId)!, rows, isNow) : <p>La prenotazione non è più in questo turno.</p>}
+        </div>
+      </div>}
     </div>
   );
 }

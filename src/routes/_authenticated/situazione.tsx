@@ -14,7 +14,7 @@ import { fitHint, ganttRowHeight, ganttSheet, noteNumbers, slotLoad } from "@/li
 import { useMembership } from "@/lib/membership";
 import { APP_NAME } from "@/lib/extras";
 import { fmt, toMin } from "@/lib/rotation";
-import { useShiftAvailability } from "@/components/agenda/AvailabilityPanel";
+import { useShiftAvailability } from "@/lib/shift-availability";
 
 const DESCRIPTION = "Foglio di Sala Gantt stampabile su un A4 orizzontale, per sala e tavolo, con gli spazi liberi da compilare a penna.";
 export const Route = createFileRoute("/_authenticated/situazione")({
