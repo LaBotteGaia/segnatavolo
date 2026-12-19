@@ -23,9 +23,9 @@ export const Route = createFileRoute("/_authenticated/lite")({
   head: () => ({
     meta: [
       { title: "Versione leggera — Segnatavolo" },
-      { name: "description", content: "Arrivi del giorno e stato tavoli per terminali e browser datati." },
+      { name: "description", content: "Prenotazioni rapide, ricerca clienti, arrivi e Sala Live per terminali e browser datati." },
       { property: "og:title", content: "Versione leggera — Segnatavolo" },
-      { property: "og:description", content: "Arrivi del giorno e stato tavoli per terminali e browser datati." },
+      { property: "og:description", content: "Prenotazioni rapide, ricerca clienti, arrivi e Sala Live per terminali e browser datati." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -141,14 +141,14 @@ export function LitePage() {
         <span style={{ width: 12 }} />
         <button type="button" style={{ ...S.btn, ...(view === "arrivi" ? S.on : {}) }} onClick={() => setView("arrivi")}>Arrivi</button>
         <button type="button" style={{ ...S.btn, ...(view === "sala" ? S.on : {}) }} onClick={() => setView("sala")}>Sala Live</button>
+        <button type="button" style={S.btn} disabled={isLoading || isError || !!busy} onClick={() => setBooking({ time: settings.shifts[shift].from })}>Nuova prenotazione</button>
         <button type="button" style={S.btn} onClick={() => void qc.invalidateQueries({ queryKey: ["reservations"] })}>Aggiorna</button>
         <Link to="/agenda" style={{ ...S.btn, textDecoration: "none" }}>Versione completa</Link>
         <button type="button" disabled={busy === "logout"} style={{ ...S.btn, marginLeft: "auto", borderColor: "#a11", color: "#a11" }} onClick={() => void logout()}>Esci</button>
       </div>
       <div style={{ marginBottom: 8 }}>Coperti {counters.total} · da arrivare {counters.pending} · interni {counters.inside} · fuori {counters.outside}</div>
       {!isNow && <p>Pianificazione: scegli il giorno e il turno. Arrivi, uscite e passanti sono disponibili solo nel servizio in corso.</p>}
-      {view === 'sala' && <button type="button" style={S.btn} disabled={isLoading || isError} onClick={() => setBooking({ time: settings.shifts[shift].from })}>Nuova prenotazione</button>}
-      {booking && <LiteBookingForm key={`${clock.date}|${shift}|${booking.reservation?.id ?? booking.tableId ?? 'new'}`} date={clock.date} shift={shift} {...booking} rows={rows} tables={gridTables} restaurantId={restaurantId}
+      {booking && <LiteBookingForm key={`${clock.date}|${shift}|${booking.reservation?.id ?? booking.tableId ?? 'new'}`} date={clock.date} shift={shift} {...booking} rows={rows} tables={tables} restaurantId={restaurantId}
         onClose={() => setBooking(null)} onSaved={async () => { await qc.invalidateQueries({ queryKey: ['reservations'] }); await qc.invalidateQueries({ queryKey: ['customers'] }); await qc.invalidateQueries({ queryKey: ['customer-history'] }); }} />}
 
       {isError ? <p role="alert">Prenotazioni non disponibili. Premi Aggiorna per riprovare.</p> : isLoading ? <p>Caricamento…</p> : view === "arrivi" ? (

@@ -142,3 +142,7 @@
 - [x] Verificare test, compilazione e flusso nel browser senza modificare prenotazioni reali.
 
 - [x] Browser: menu senza duplicato, giorno futuro, Adesso, apertura inserimento e modifica in completa e lite, senza salvare dati reali. Salvataggio su giorno/tavolo selezionati verificato nei test simulati, non su prenotazioni operative.
+
+## v0.8.70-alpha — Inserimento rapido Lite
+- [x] Completare il pannello prenotazione con ricerca clienti, giorno/turno e selezione tavoli.
+- [x] 468 test superati, compilazione OK; browser desktop e telefono: ricerca e selezione multipla, apertura da Arrivi/Sala Live. Nessuna prenotazione reale modificata; terminale RCH fisico non disponibile. Versione v0.8.70-alpha.
