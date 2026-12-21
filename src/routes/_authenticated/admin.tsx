@@ -3,13 +3,12 @@ import { createFileRoute, Navigate, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
 import { it } from "date-fns/locale";
-import { ArrowLeft, Loader2, Wrench } from "lucide-react";
-import { toast } from "sonner";
+import { ArrowLeft, Wrench } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { AppMenu } from "@/components/AppMenu";
 import { setAssist, useIsSuperAdmin } from "@/lib/assist";
-import { backupFileName, downloadJson } from "@/lib/backup";
+import { BackupDialog } from "@/components/admin/BackupDialog";
 import { DeleteRestaurantDialog, ImportDialog, RestoreDialog, StaffDialog, type AdminMember } from "@/components/admin/AdminDialogs";
 
 export const Route = createFileRoute("/_authenticated/admin")({
@@ -38,7 +37,7 @@ function AdminPage() {
   const [staffT, setStaffT] = useState<Target | null>(null);
   const [deleteT, setDeleteT] = useState<Target | null>(null);
   const [importOpen, setImportOpen] = useState(false);
-  const [exporting, setExporting] = useState<string | null>(null);
+  const [backupT, setBackupT] = useState<Target | null>(null);
 
   const { data: rows, isLoading } = useQuery({
     queryKey: ["admin-restaurants"],
@@ -69,15 +68,6 @@ function AdminPage() {
     setAssist({ id: r.id, name: r.name });
     qc.clear();
     navigate({ to: "/agenda" });
-  };
-
-  const exportBackup = async (r: RestaurantRow) => {
-    setExporting(r.id);
-    const { data, error } = await supabase.rpc("export_restaurant_data", { _restaurant_id: r.id });
-    setExporting(null);
-    if (error || !data) { toast.error(`Backup non riuscito: ${error?.message ?? "nessun dato"}`); return; }
-    downloadJson(data, backupFileName(r.name));
-    toast.success("Backup scaricato");
   };
 
   const staffMembers = rows?.find((r) => r.id === staffT?.id)?.members ?? [];
@@ -112,9 +102,7 @@ function AdminPage() {
                 </Button>
               </div>
               <div className="mt-3 flex flex-wrap gap-2 border-t pt-3">
-                <Button size="sm" variant="outline" disabled={exporting === r.id} onClick={() => exportBackup(r)}>
-                  {exporting === r.id && <Loader2 className="size-4 animate-spin" />} 💾 Scarica Backup (.json)
-                </Button>
+                <Button size="sm" variant="outline" onClick={() => setBackupT(r)}>💾 Scarica Backup (.json)</Button>
                 <Button size="sm" variant="outline" onClick={() => setRestoreT(r)}>🔄 Ripristina da Backup</Button>
                 <Button size="sm" variant="outline" onClick={() => setStaffT(r)}>👥 Staff & Utenti ({r.staff})</Button>
                 <Button size="sm" variant="destructive" className="sm:ml-auto" onClick={() => setDeleteT(r)}>🗑️ Elimina Ristorante</Button>
@@ -124,6 +112,7 @@ function AdminPage() {
           {rows && rows.length === 0 && <p className="py-10 text-center text-muted-foreground">Nessun ristorante registrato.</p>}
         </div>
       </main>
+      <BackupDialog target={backupT} onClose={() => setBackupT(null)} />
       <RestoreDialog target={restoreT} onClose={() => setRestoreT(null)} onDone={refresh} />
       <ImportDialog open={importOpen} onClose={() => setImportOpen(false)} onDone={refresh} />
       <StaffDialog target={staffT} members={staffMembers} onClose={() => setStaffT(null)} onDone={refresh} />

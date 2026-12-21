@@ -150,3 +150,7 @@
 ## v0.8.71-alpha — Modulo Lite compatto
 - [x] Compattare i campi e rendere richiudibile la scelta dei tavoli, con filtro sala e occupati opzionali.
 - [x] Escludere sale chiuse senza nascondere tavoli già selezionati; 473 test superati, compilazione OK e browser verificato su desktop, schermo 800×600 e telefono senza salvataggi reali. Il terminale RCH fisico resta da provare sul posto.
+
+## v0.8.72-alpha — Backup a sezioni
+- [x] Finestra a spunte nel pannello Admin con tutte le sezioni del ristorante e conteggi; segreti esclusi; backup parziale non ripristinabile.
+- [ ] Ripristino delle nuove sezioni (regole, impostazioni online, comunicazioni): non richiesto, il ripristino continua a riportare sale, tavoli, clienti, prenotazioni, note e impostazioni di servizio.

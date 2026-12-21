@@ -1001,7 +1001,7 @@ export type Database = {
         Returns: undefined
       }
       export_restaurant_data: {
-        Args: { _restaurant_id: string }
+        Args: { _restaurant_id: string; _sections?: string[] }
         Returns: Json
       }
       gantt_apply_changes: {
@@ -1137,6 +1137,10 @@ export type Database = {
       online_slot_turn: {
         Args: { _date: string; _rid: string; _shift: string; _time: string }
         Returns: number
+      }
+      restaurant_backup_inventory: {
+        Args: { _restaurant_id: string }
+        Returns: Json
       }
       restaurant_web_double_day: {
         Args: { _date: string; _rid: string }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { backupFileName, validateBackup } from "@/lib/backup";
+import { ALL_BACKUP_KEYS, CONFIG_BACKUP_KEYS, backupFileName, isRestorable, validateBackup } from "@/lib/backup";
 
 describe("backup ristorante", () => {
   it("nome file nel formato backup-nome-YYYY-MM-DD-HHmm.json", () => {
@@ -12,5 +12,20 @@ describe("backup ristorante", () => {
   it("riassume un backup valido", () => {
     const r = validateBackup({ meta: { exported_at: "2026-10-22T07:00:00Z" }, restaurant: { name: "A" }, rooms: [{}], tables: [{}, {}], reservations: [{}, {}, {}] });
     expect(r.ok && r.summary).toMatchObject({ rooms: 1, tables: 2, reservations: 3, restaurantName: "A" });
+  });
+  it("un backup parziale non è ripristinabile, uno completo sì", () => {
+    expect(isRestorable(ALL_BACKUP_KEYS)).toBe(true);
+    expect(isRestorable(CONFIG_BACKUP_KEYS)).toBe(false);
+    expect(isRestorable(ALL_BACKUP_KEYS.filter((k) => k !== "customers"))).toBe(false);
+  });
+  it("rifiuta il ripristino di un file che dichiara solo alcune sezioni, anche se ha sale, tavoli e prenotazioni", () => {
+    const partial = { meta: { included_sections: ["rooms", "tables", "reservations"] }, rooms: [], tables: [], reservations: [] };
+    expect(validateBackup(partial).ok).toBe(false);
+    const full = { meta: { included_sections: ALL_BACKUP_KEYS }, rooms: [], tables: [], reservations: [] };
+    expect(validateBackup(full).ok).toBe(true);
+  });
+  it("la sola configurazione esclude prenotazioni, clienti e staff", () => {
+    for (const k of ["reservations", "customers", "service_notes", "staff", "invites"]) expect(CONFIG_BACKUP_KEYS).not.toContain(k);
+    for (const k of ["identity", "online_booking", "rooms", "tables", "assignment_rules"]) expect(CONFIG_BACKUP_KEYS).toContain(k);
   });
 });

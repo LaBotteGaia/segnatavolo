@@ -43,3 +43,4 @@
 
 - Passwords: rules in password-strength.ts (forms + server); account-creation errors map from the auth error code, never a fixed message.
 - Gantt Live: gantt-scheduler.ts is the pure move/relayout engine (lock policy from settings); GanttLive.tsx is inline-styled for /lite; table moves commit only via gantt_apply_changes (atomic, snapshot- and overlap-checked) so no partial relayouts persist.
+- Backup sections: keys in backup.ts BACKUP_SECTIONS mirror export_restaurant_data(_sections); secrets are stripped in SQL, and restore rejects files whose meta.included_sections lacks the replaced data, so a partial file can never wipe a tenant.
