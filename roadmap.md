@@ -153,4 +153,9 @@
 
 ## v0.8.72-alpha — Backup a sezioni
 - [x] Finestra a spunte nel pannello Admin con tutte le sezioni del ristorante e conteggi; segreti esclusi; backup parziale non ripristinabile.
-- [ ] Ripristino delle nuove sezioni (regole, impostazioni online, comunicazioni): non richiesto, il ripristino continua a riportare sale, tavoli, clienti, prenotazioni, note e impostazioni di servizio.
+- [x] Ripristino delle nuove sezioni: fatto nella v0.8.73-alpha per regole e impostazioni del locale.
+
+## v0.8.73-alpha — Ripristino completo
+- [x] Esportazione dei tavoli corretta (prima finiva nel file solo un numero per tavolo) e file vecchi rifiutati con messaggio chiaro.
+- [x] Ripristino di tutti i campi di tavoli e prenotazioni, regole di assegnazione e impostazioni del locale; provato su una copia temporanea della BotteGaia poi annullata.
+- [ ] Ripristino di email, WhatsApp, staff e storici: non richiesto; restano quelli del ristorante di destinazione.

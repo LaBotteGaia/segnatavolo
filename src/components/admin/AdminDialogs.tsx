@@ -80,7 +80,7 @@ export function RestoreDialog({ target, onClose, onDone }: { target: { id: strin
           <div className="space-y-3">
             <Summary s={file.summary} />
             <p className="rounded-md border border-destructive bg-destructive/10 p-3 text-sm font-semibold text-destructive">
-              ATTENZIONE: Il ripristino sovrascriverà l'attuale configurazione di sale, tavoli e prenotazioni con i dati presenti nel file di backup.
+              ATTENZIONE: il ripristino sostituirà sale, tavoli, clienti, prenotazioni, note, regole di assegnazione e impostazioni del locale con i dati presenti nel file di backup. Staff, email e WhatsApp restano quelli attuali.
             </p>
             <div className="space-y-1">
               <Label htmlFor="restore-word">Scrivi RIPRISTINA per confermare</Label>
@@ -120,7 +120,7 @@ export function ImportDialog({ open, onClose, onDone }: { open: boolean; onClose
       <DialogContent>
         <DialogHeader>
           <DialogTitle>📥 Importa Ristorante da Backup</DialogTitle>
-          <DialogDescription>Crea un nuovo ristorante con sale, tavoli, clienti e prenotazioni del file. Lo staff non viene copiato: invitalo dopo.</DialogDescription>
+          <DialogDescription>Crea un nuovo ristorante con sale, tavoli, clienti, prenotazioni, regole e impostazioni del file. Lo staff, email e WhatsApp non vengono copiati; se l'indirizzo web è già di un altro ristorante, le prenotazioni online nascono spente.</DialogDescription>
         </DialogHeader>
         {!file ? <FileDrop onLoaded={(data, summary) => { setFile({ data, summary }); setName(summary.restaurantName); }} /> : (
           <div className="space-y-3">

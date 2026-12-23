@@ -28,4 +28,10 @@ describe("backup ristorante", () => {
     for (const k of ["reservations", "customers", "service_notes", "staff", "invites"]) expect(CONFIG_BACKUP_KEYS).not.toContain(k);
     for (const k of ["identity", "online_booking", "rooms", "tables", "assignment_rules"]) expect(CONFIG_BACKUP_KEYS).toContain(k);
   });
+  it("rifiuta un backup che riporta solo un numero per ogni tavolo", () => {
+    const broken = validateBackup({ rooms: [{}], tables: [0, 3, 5], reservations: [] });
+    expect(broken.ok).toBe(false);
+    expect(!broken.ok && broken.error).toContain("non contiene i dati dei tavoli");
+    expect(validateBackup({ rooms: [{}], tables: [{ name: "1", x: 0, y: 0, coperti_comodi: 4 }], reservations: [] }).ok).toBe(true);
+  });
 });

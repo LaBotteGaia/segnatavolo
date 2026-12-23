@@ -53,6 +53,10 @@ export function validateBackup(data: unknown): { ok: true; summary: BackupSummar
   for (const key of ["rooms", "tables", "reservations"]) {
     if (!Array.isArray(data[key])) return { ok: false, error: `Il backup non contiene l'elenco "${key}".` };
   }
+  // I backup scaricati fino alla v0.8.72-alpha riportavano un numero al posto di ogni tavolo.
+  if ((data["tables"] as unknown[]).some((t) => !isObj(t))) {
+    return { ok: false, error: "Il file non contiene i dati dei tavoli: è stato creato con una versione precedente. Scarica un nuovo backup." };
+  }
   const meta = isObj(data["meta"]) ? data["meta"] : {};
   const restaurant = isObj(data["restaurant"]) ? data["restaurant"] : {};
   return {

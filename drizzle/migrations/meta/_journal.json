@@ -498,6 +498,27 @@
       "when": 1797873441053,
       "tag": "0070_selective_restaurant_backup",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1798024215947,
+      "tag": "0071_restore_all_backup_fields",
+      "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1798024282727,
+      "tag": "0072_fix_table_export_and_restore_check",
+      "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1798024339399,
+      "tag": "0073_restore_keeps_every_rule",
+      "breakpoints": true
     }
   ]
 }
